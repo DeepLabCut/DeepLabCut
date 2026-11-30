@@ -42,7 +42,7 @@ from deeplabcut.pose_estimation_pytorch.runners import (
     TopDownDynamicCropper,
 )
 from deeplabcut.pose_estimation_pytorch.runners.inference import InferenceConfig
-from deeplabcut.pose_estimation_pytorch.runners.shelving import frame_key_width
+from deeplabcut.pose_estimation_pytorch.runners.shelving import frame_key, frame_key_width, read_frame_key_width
 from deeplabcut.pose_estimation_pytorch.task import Task
 from deeplabcut.refine_training_dataset.stitch import stitch_tracklets
 from deeplabcut.utils import VideoReader, auxiliaryfunctions
@@ -662,10 +662,10 @@ def analyze_videos(
                         full_data_meta = full_data["metadata"]
 
                         num_frames = full_data_meta["nframes"]
-                        str_width = full_data_meta["key_str_width"]
+                        str_width = read_frame_key_width(full_data)
 
                         for i in range(num_frames):
-                            frame_data = full_data.get("frame" + str(i).zfill(str_width))
+                            frame_data = full_data.get(frame_key(i, str_width))
                             if frame_data is None:
                                 pose = np.full((len(individuals), len(bodyparts), 3), np.nan)
                                 ctd_predictions.append(dict(bodyparts=pose))
@@ -846,14 +846,10 @@ def _generate_assemblies_file(
     num_assemblies = 0
     with auxiliaryfunctions.open_full_data(full_data_path) as data:
         num_frames = data["metadata"]["nframes"]
-        str_width = data["metadata"].get("key_str_width")
-        if str_width is None:
-            keys = [k for k in data.keys() if k != "metadata"]
-            str_width = len(keys[0]) - len("frame")
+        str_width = read_frame_key_width(data)
 
         for frame_index in range(num_frames):
-            frame_key = "frame" + str(frame_index).zfill(str_width)
-            predictions = data[frame_key]
+            predictions = data[frame_key(frame_index, str_width)]
 
             keypoint_preds = predictions["coordinates"][0]
             keypoint_scores = predictions["confidence"]
@@ -973,7 +969,7 @@ def _generate_output_data(
     }
 
     for frame_num, frame_predictions in enumerate(predictions):
-        key = "frame" + str(frame_num).zfill(str_width)
+        key = frame_key(frame_num, str_width)
         # shape (num_assemblies, num_bpts, 3)
         bodyparts = frame_predictions["bodyparts"]
         # shape (num_bpts, num_assemblies, 3)
