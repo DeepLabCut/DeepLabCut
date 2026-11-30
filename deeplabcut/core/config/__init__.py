@@ -23,10 +23,17 @@ from deeplabcut.core.config.utils import (
     write_project_config,
 )
 
-# The moved modules keep their old import paths, and patches through them reach dlccore.
-for _module in (base_config, project_config, validation, versioning):
-    sys.modules[f"{__name__}.{_module.__name__.rpartition('.')[2]}"] = _module
-del _module
+# Alias the moved modules under their old paths.
+# Using sys.modules.update means patches and imports like
+#  `from deeplabcut.core.config.versioning import ...` reach dlccore directly.
+sys.modules.update(
+    {
+        "deeplabcut.core.config.base_config": base_config,
+        "deeplabcut.core.config.project_config": project_config,
+        "deeplabcut.core.config.validation": validation,
+        "deeplabcut.core.config.versioning": versioning,
+    }
+)
 
 __all__ = [
     "DLCBaseConfig",
