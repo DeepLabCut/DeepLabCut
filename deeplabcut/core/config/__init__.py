@@ -25,7 +25,7 @@ from deeplabcut.core.config.utils import (
 
 # Alias the moved modules under their old paths.
 # Using sys.modules.update means patches and imports like
-#  `from deeplabcut.core.config.versioning import ...` reach dlccore directly.
+# `from deeplabcut.core.config.versioning import ...` reach dlccore directly.
 sys.modules.update(
     {
         "deeplabcut.core.config.base_config": base_config,
