@@ -625,6 +625,91 @@ def test_init_error_reports_inspected_and_skipped_folders(monkeypatch, project, 
     message = str(excinfo.value)
     assert "3 folder(s) were inspected" in message
     assert "3 of which had to be skipped" in message
+    assert "'no_h5_a': CollectedData_" in message
+    assert "'no_h5_b': CollectedData_" in message
+    assert "'all_nan': no frame is labeled" in message
+    assert "deeplabcut.label_frames" in message
+
+
+def _empty_hdf_store(path):
+    pd.HDFStore(path, mode="w").close()
+
+
+@pytest.mark.parametrize(
+    "write, expected",
+    [
+        (lambda p: p.write_bytes(b""), "is empty"),
+        (lambda p: p.write_bytes(b"not an hdf5 file"), "is not an HDF5 file"),
+        (_empty_hdf_store, "is an HDF5 file pandas cannot read as a labels table"),
+    ],
+    ids=["empty", "not-hdf5", "no-table"],
+)
+def test_init_error_says_what_is_wrong_with_an_unreadable_file(monkeypatch, project, write, expected):
+    """The reason states what was checked, never the library's error (e.g. PyTables' HDF5 error stack)."""
+    project_path, cfg_path = project()
+    folder = project_path / "labeled-data" / "unreadable"
+    folder.mkdir()
+    write(folder / "CollectedData_TestScorer.h5")
+    patch_builder_ui(monkeypatch)
+
+    with pytest.raises(IOError, match="No labeled data were found") as excinfo:
+        SkeletonBuilder(str(cfg_path))
+
+    message = str(excinfo.value)
+    assert f"'unreadable': CollectedData_TestScorer.h5 {expected}" in message
+    assert "error back trace" not in message
+    assert "CollectedData_TestScorer.csv" not in message
+
+
+def test_init_error_points_to_the_csv_beside_an_unreadable_file(monkeypatch, project):
+    project_path, cfg_path = project()
+    folder = project_path / "labeled-data" / "unreadable"
+    folder.mkdir()
+    (folder / "CollectedData_TestScorer.h5").write_bytes(b"not an hdf5 file")
+    (folder / "CollectedData_TestScorer.csv").write_text("scorer,TestScorer\n")
+    patch_builder_ui(monkeypatch)
+
+    with pytest.raises(IOError, match="No labeled data were found") as excinfo:
+        SkeletonBuilder(str(cfg_path))
+
+    assert "CollectedData_TestScorer.csv, saved beside it, may still hold the labels" in str(excinfo.value)
+
+
+def test_init_error_names_a_missing_labeled_frame(monkeypatch, project, collected_data, write_collected_data):
+    project_path, cfg_path = project()
+    write_collected_data(
+        project_path / "labeled-data" / "image_gone",
+        collected_data("image_gone", [1.0, 2.0, 3.0, 4.0]),
+    )
+    patch_builder_ui(monkeypatch)
+
+    def missing(path):
+        raise FileNotFoundError(2, "No such file or directory", str(path))
+
+    monkeypatch.setattr(skeleton_mod.io, "imread", missing)
+
+    with pytest.raises(IOError, match="No labeled data were found") as excinfo:
+        SkeletonBuilder(str(cfg_path))
+
+    message = str(excinfo.value)
+    assert "'image_gone': labeled frame 'labeled-data/image_gone/img001.png' is missing" in message
+    assert "Errno" not in message
+
+
+def test_init_error_truncates_skip_reasons(monkeypatch, project):
+    project_path, cfg_path = project()
+    labeled_data = project_path / "labeled-data"
+    for i in range(7):
+        (labeled_data / f"no_h5_{i}").mkdir()
+    patch_builder_ui(monkeypatch)
+
+    with pytest.raises(IOError, match="No labeled data were found") as excinfo:
+        SkeletonBuilder(str(cfg_path))
+
+    message = str(excinfo.value)
+    assert "'no_h5_4'" in message
+    assert "'no_h5_5'" not in message
+    assert "and 2 more; see the warnings above" in message
 
 
 def test_init_still_ignores_cropped_and_labeled_folders(monkeypatch, project, collected_data, write_collected_data):
