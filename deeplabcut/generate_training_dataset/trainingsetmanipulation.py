@@ -34,6 +34,8 @@ from deeplabcut.utils import (
 )
 from deeplabcut.utils.auxfun_videos import VideoReader
 
+logger = logging.getLogger(__name__)
+
 
 def comparevideolistsanddatafolders(config: str | Path):
     """Auxiliary function that compares the folders in labeled-data and the ones listed
@@ -443,7 +445,7 @@ def parse_video_filenames(videos: list[str]) -> list[str]:
     for filename, videos in filename_to_videos.items():
         if len(videos) > 1:
             video_str = "\n  * " + "\n  * ".join(videos)
-            logging.warning(
+            logger.warning(
                 f"Found multiple videos with the same filename (``{filename}``). To "
                 f"avoid issues, please edit your project's `config.yaml` file to have "
                 f"each video added only once.\nDuplicate entries: {video_str}"
@@ -471,7 +473,7 @@ def drop_likelihood_columns(df: pd.DataFrame) -> pd.DataFrame:
 
     likelihood_mask = coord_values == "likelihood"
     if likelihood_mask.any():
-        logging.warning("Detected likelihood columns in annotation data; dropping them.", stacklevel=2)
+        logger.warning("Detected likelihood columns in annotation data; dropping them.", stacklevel=2)
         df = df.drop(columns=df.columns[likelihood_mask])
 
     return df
@@ -536,7 +538,7 @@ def merge_annotateddatasets(cfg, trainingsetfolder_full):
     AnnotationData = drop_likelihood_columns(AnnotationData)
 
     if AnnotationData.empty:
-        logging.warning(
+        logger.warning(
             "The annotated dataframe is empty after reindexing using config. "
             "Hint: are bodyparts correctly listed in the configuration?"
         )
@@ -1070,7 +1072,7 @@ def create_training_dataset(
             elif augmenter_type not in augmenters:
                 # as the default augmenter might not be available for the given engine
                 augmenter_type = default_augmenter
-                logging.info(
+                logger.info(
                     f"Default augmenter {augmenter_type} not available for engine "
                     f"{engine}: using {default_augmenter} instead"
                 )
@@ -1081,7 +1083,7 @@ def create_training_dataset(
                     f"Invalid augmenter type: {augmenter_type} (available: for engine={engine}: {augmenters})"
                 )
 
-            logging.info(f"Switching augmentation to {default_augmenter} for PyTorch")
+            logger.info(f"Switching augmentation to {default_augmenter} for PyTorch")
             augmenter_type = default_augmenter
 
         if posecfg_template:
