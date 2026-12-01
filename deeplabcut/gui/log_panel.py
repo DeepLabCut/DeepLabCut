@@ -8,7 +8,7 @@
 #
 # Licensed under GNU Lesser General Public License v3.0
 #
-"""Log panel: what DeepLabCut logs during a GUI session, by level, opened from a bell in the status bar."""
+"""Log panel: what DeepLabCut logs during a GUI session, by level."""
 
 from __future__ import annotations
 
@@ -63,11 +63,11 @@ class _Pending:
 
 
 class _BufferingLogHandler(logging.Handler):
-    """Buffer formatted lines per level, bounded by each pane's cap; no Qt.
+    """Buffer formatted lines per level, capped per category; no Qt.
 
-    Called from any thread. No matter how long the GUI thread remains busy
+    No matter how long the GUI thread remains busy
     (e.g. a worker blocking during training, which is something we should really fix eventually),
-    memory stays bounded and the panel takes the backlog in one ``take()``.
+    memory stays bounded and the panel clears the backlog in one ``take()``.
     """
 
     def __init__(self, caps: dict[int, int]):
@@ -128,7 +128,6 @@ def environment_markdown() -> str:
 
 
 _HEADER_RADIUS = 8
-# How far the count pill reaches under the title, so it reads as tucked behind it
 _PILL_OVERLAP = 10
 
 
@@ -177,7 +176,8 @@ class _TitleWithCount(QtWidgets.QWidget):
 class LogSection(QtWidgets.QWidget):
     """Scoped log category, with a line cap and a copy menu.
 
-    The count is shown in a pill once non-zero: of the ``accent`` color, matching the bell's dot, or neutral without
+    The count is shown in a pill once non-zero: of the ``accent`` color,
+    matching the bell's dot, or neutral if no color is set.
     one. The panel draws a strip along the section's left edge, in ``strip_color``.
 
     Attributes:
@@ -213,7 +213,6 @@ class LogSection(QtWidgets.QWidget):
         )
         self.header.toggled.connect(self.set_expanded)
 
-        # Every section counts in a pill; neutral without an accent
         self.pill = QtWidgets.QLabel(self)
         self.pill.setStyleSheet(
             f"QLabel {{ background-color: {accent or NEUTRAL_COLOR}; color: white; font-weight: bold;"
@@ -244,7 +243,6 @@ class LogSection(QtWidgets.QWidget):
         column.addLayout(header_row)
         column.addWidget(self.text)
 
-        # The left margin leaves room for the strip the panel draws
         layout = QtWidgets.QHBoxLayout(self)
         layout.setContentsMargins(STRIP_WIDTH + 6, 0, 0, 0)
         layout.addLayout(column)
@@ -275,7 +273,6 @@ class LogSection(QtWidgets.QWidget):
             return
         self.count += count
         if count >= self.text.maximumBlockCount():
-            # Every line shown would be new: replace instead of appending and trimming
             self.text.setPlainText("\n".join(lines))
             self.text.moveCursor(QtGui.QTextCursor.End)
         else:
@@ -335,7 +332,7 @@ class LogPanel(QtWidgets.QWidget):
         for section in self.sections:
             self._layout.addWidget(section)
             section.expanded_toggled.connect(self._redistribute)
-            section.installEventFilter(self)  # strips follow the sections' geometry
+            section.installEventFilter(self)
         self._layout.addStretch()
         self._redistribute()
 
@@ -370,7 +367,6 @@ class LogPanel(QtWidgets.QWidget):
             self.counts_changed.emit(self.warnings.count, self.errors.count)
 
     def _redistribute(self, *_) -> None:
-        # Expanded sections share the height; collapsed ones keep to their header
         any_expanded = False
         for index, section in enumerate(self.sections):
             self._layout.setStretch(index, 1 if section.expanded else 0)
