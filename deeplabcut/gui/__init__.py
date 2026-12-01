@@ -11,11 +11,13 @@
 
 import os
 import sys
+import warnings
 from importlib.util import find_spec
 from pathlib import Path
 
 # Selection precedence:
-#   1. Explicit, valid, user-set QT_API always wins;
+#   1. Explicit, valid, user-set QT_API always wins (invalid values are
+#      ignored with a warning);
 #   2. Otherwise an already imported binding wins
 #   3. Otherwise PySide6. qtpy's own default order (pyqt5, pyside2, pyqt6,
 #      pyside6) puts PySide6 LAST, so an environment that also has PyQt6
@@ -63,9 +65,17 @@ def _no_binding_message(qtpy_missing: bool = False) -> str:
 
 _user_qt_api = (os.environ.get("QT_API") or "").lower()
 if _user_qt_api and _user_qt_api not in _VALID_QT_APIS:
-    raise ValueError(
-        f"QT_API is set to an unsupported value {_user_qt_api!r}. Valid values are: {', '.join(_VALID_QT_APIS)}."
+    # Previously QT_API was overwritten unconditionally, so stale values (e.g.
+    # IPython's legacy "pyqt") worked. Keep that working: warn and ignore it,
+    # rather than letting qtpy raise on import.
+    warnings.warn(
+        f"Ignoring unsupported QT_API={_user_qt_api!r} (valid values: {', '.join(_VALID_QT_APIS)}); "
+        "DeepLabCut will select a Qt binding automatically.",
+        UserWarning,
+        stacklevel=2,
     )
+    del os.environ["QT_API"]
+    _user_qt_api = ""
 
 if not _user_qt_api:
     _already_loaded = next((api for module, api in _MODULE_TO_QT_API if module in sys.modules), None)
