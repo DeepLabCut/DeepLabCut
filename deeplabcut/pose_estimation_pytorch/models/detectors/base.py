@@ -19,6 +19,8 @@ import torch.nn as nn
 from deeplabcut.core.weight_init import WeightInitialization
 from deeplabcut.pose_estimation_pytorch.registry import Registry, build_from_cfg
 
+logger = logging.getLogger(__name__)
+
 
 def _build_detector(
     cfg: dict,
@@ -44,7 +46,7 @@ def _build_detector(
     )
 
     if weight_init is not None and weight_init.detector_snapshot_path is not None:
-        logging.info(f"Loading detector checkpoint from {weight_init.detector_snapshot_path}")
+        logger.info(f"Loading detector checkpoint from {weight_init.detector_snapshot_path}")
         snapshot = torch.load(weight_init.detector_snapshot_path, map_location="cpu")
         detector.load_state_dict(snapshot["model"])
 

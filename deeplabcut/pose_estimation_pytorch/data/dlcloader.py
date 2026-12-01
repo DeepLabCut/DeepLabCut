@@ -31,6 +31,8 @@ from deeplabcut.pose_estimation_pytorch.data.dataset import PoseDatasetParameter
 from deeplabcut.pose_estimation_pytorch.data.snapshots import Snapshot
 from deeplabcut.pose_estimation_pytorch.data.utils import bbox_from_keypoints, read_image_shape_fast
 
+logger = logging.getLogger(__name__)
+
 
 class DLCLoader(Loader):
     """A Loader for DeepLabCut projects."""
@@ -684,10 +686,10 @@ def _validate_dataframes(
     extra_images = hdf_train_images - pickle_train_images
     if len(missing_images) > 0:
         error = True
-        logging.debug(f"Found images in the dataset file which were not in H5: {missing_images}")
+        logger.debug(f"Found images in the dataset file which were not in H5: {missing_images}")
     if len(extra_images) > 0:
         error = True
-        logging.debug(f"Found images in the H5 file which were not in the dataset: {extra_images}")
+        logger.debug(f"Found images in the H5 file which were not in the dataset: {extra_images}")
 
     # checks that the data is close for the similar images
     train_index = list(hdf_train_images.intersection(pickle_train_images))
@@ -695,7 +697,7 @@ def _validate_dataframes(
     data_pickle_mat = np.nan_to_num(df_train, nan=-1)
     if not np.isclose(data_h5, data_pickle_mat, atol=0.1).all():
         error = True
-        logging.debug(
+        logger.debug(
             "Found differences between the training-dataset HDF (.h5) data and the "
             "training data found. This might be the case if you refined your data "
             "after creating the dataset, and then created a new shuffle."
@@ -708,7 +710,7 @@ def _validate_dataframes(
         num_dup = dup.sum()
         if dup.sum() > 0:
             error = True
-            logging.debug(f"Found {num_dup} duplicates in {split}: {df[dup].index}")
+            logger.debug(f"Found {num_dup} duplicates in {split}: {df[dup].index}")
             dfs_clean[split] = df[~dup]
         else:
             dfs_clean[split] = df[~dup]
@@ -719,7 +721,7 @@ def _validate_dataframes(
         test_images = set(dfs["test"].index)
         leak = train_images.intersection(test_images)
         if len(leak) > 0:
-            logging.warning(
+            logger.warning(
                 f"Found images both in the training and test set: {leak}! To resolve "
                 "this issue please try the following:\n"
                 f"  1. Check that each video is listed exactly once in your project's"
