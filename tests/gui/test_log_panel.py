@@ -1,0 +1,277 @@
+#
+# DeepLabCut Toolbox (deeplabcut.org)
+# © A. & M.W. Mathis Labs
+# https://github.com/DeepLabCut/DeepLabCut
+#
+# Licensed under GNU Lesser General Public License v3.0
+#
+"""Tests for the GUI log panel and its bell."""
+
+import logging
+import threading
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("qtpy.QtWidgets")
+pytest.importorskip("pytestqt")
+
+from qtpy import QtGui, QtWidgets
+
+from deeplabcut.gui import log_panel as log_panel_mod
+from deeplabcut.gui.log_panel import (
+    ERROR_COLOR,
+    WARNING_COLOR,
+    LogBellIcon,
+    LogPanel,
+    to_github_markdown,
+)
+
+logger = logging.getLogger("deeplabcut.tests.log_panel")
+
+
+@pytest.fixture
+def panel(qtbot, caplog):
+    # The GUI lowers the ``deeplabcut`` logger to INFO (install_debug_recorder); do the same here
+    caplog.set_level(logging.INFO, logger="deeplabcut")
+    widget = LogPanel()
+    qtbot.addWidget(widget)
+    yield widget
+    widget.detach()
+
+
+def test_records_go_to_the_section_of_their_level(panel):
+    logger.info("an info")
+    logger.warning("a warning")
+    logger.error("an error")
+    logger.critical("a critical")
+    panel.refresh()
+
+    assert "tests.log_panel  an info" in panel.log.text.toPlainText()
+    assert "a warning" in panel.warnings.text.toPlainText()
+    assert "an error" in panel.errors.text.toPlainText()
+    assert "a critical" in panel.errors.text.toPlainText()
+
+
+def test_debug_records_and_other_loggers_are_left_out(panel):
+    logger.debug("a debug message")
+    logging.getLogger("not_deeplabcut").warning("a third-party warning")
+    panel.refresh()
+
+    assert all(section.count == 0 for section in panel.sections)
+
+
+def test_records_reach_the_panel_through_its_timer(panel, qtbot):
+    logger.warning("a warning")
+
+    qtbot.waitUntil(lambda: panel.warnings.count == 1)
+
+
+def test_only_warnings_and_errors_expand_on_their_first_line(panel):
+    assert not any(section.expanded for section in panel.sections)
+
+    logger.info("an info")
+    logger.warning("a warning")
+    panel.refresh()
+
+    assert not panel.log.expanded
+    assert panel.warnings.expanded
+    assert not panel.errors.expanded
+    assert panel.warnings.header.text() == "Warnings"
+    assert panel.warnings.pill.text() == "1"
+    assert panel.warnings.pill.isVisibleTo(panel.warnings)
+    assert not panel.errors.pill.isVisibleTo(panel.errors)
+    assert panel.log.header.text() == "Log"
+    assert panel.log.pill.text() == "1"
+
+
+def test_only_warnings_and_errors_have_an_accent(panel):
+    assert panel.errors.accent == log_panel_mod.ERROR_COLOR
+    assert panel.warnings.accent == log_panel_mod.WARNING_COLOR
+    assert panel.log.accent is None
+
+
+def test_strips_run_edge_to_edge_with_a_gap_at_each_joint(panel):
+    panel.resize(400, 600)
+    panel.warnings.set_expanded(True)
+    panel.show()
+    panel.layout().activate()
+
+    strips = panel.strip_paths()
+
+    assert [color for color, _ in strips] == [
+        log_panel_mod.LOG_STRIP_COLOR,
+        log_panel_mod.WARNING_COLOR,
+        log_panel_mod.ERROR_COLOR,
+    ]
+    rects = [path.boundingRect() for _, path in strips]
+    radius = log_panel_mod.STRIP_WIDTH / 2
+    assert rects[0].top() == 0
+    assert rects[-1].bottom() == panel.height()
+    for upper, lower in zip(rects, rects[1:], strict=False):
+        # The lower strip's cap reaches into the upper strip's notch, short of it by the gap
+        assert lower.top() == upper.bottom() - radius + log_panel_mod.STRIP_GAP
+
+
+def test_a_section_collapsed_by_the_user_stays_collapsed(panel):
+    logger.warning("first")
+    panel.refresh()
+    panel.warnings.set_expanded(False)
+
+    logger.warning("second")
+    panel.refresh()
+
+    assert not panel.warnings.expanded
+
+
+def test_each_section_keeps_its_own_line_cap(qtbot, caplog, monkeypatch):
+    caplog.set_level(logging.INFO, logger="deeplabcut")
+    monkeypatch.setattr(log_panel_mod, "WARNING_LINE_CAP", 3)
+    widget = LogPanel()
+    qtbot.addWidget(widget)
+    try:
+        for i in range(5):
+            logger.warning(f"warning {i}")
+            widget.refresh()
+
+        assert widget.warnings.text.toPlainText().splitlines()[0].endswith("warning 2")
+        assert widget.warnings.text.document().blockCount() == 3
+        assert widget.warnings.count == 5
+        assert widget.log.text.maximumBlockCount() == log_panel_mod.LOG_LINE_CAP
+    finally:
+        widget.detach()
+
+
+def test_a_backlog_from_a_worker_thread_is_bounded_and_shown_in_one_refresh(panel, monkeypatch):
+    """While the GUI thread is busy (e.g. training), records are buffered up to the cap, not queued as events."""
+    cap = panel.log.text.maximumBlockCount()
+    n = 3 * cap
+
+    def train():
+        for i in range(n):
+            logger.info(f"epoch {i}")
+        logger.warning("loss is NaN")
+
+    worker = threading.Thread(target=train)
+    worker.start()
+    worker.join()
+
+    assert panel.log.count == 0  # nothing reached a widget from the worker thread
+    assert len(panel._handler._pending[logging.INFO].lines) == cap
+
+    appended = []
+    monkeypatch.setattr(panel.log.text, "appendPlainText", appended.append)
+    panel.refresh()
+
+    assert panel.log.count == n
+    assert appended == []  # replaced in one update, not appended line by line
+    lines = panel.log.text.toPlainText().splitlines()
+    assert len(lines) == cap
+    assert lines[-1].endswith(f"epoch {n - 1}")
+    assert panel.warnings.count == 1
+
+
+def test_the_bell_counts_the_session_beyond_the_line_cap(qtbot):
+    bell = LogBellIcon()
+    assert bell.dot_color is None
+
+    bell.set_counts(warnings=600, errors=0)
+    assert (bell.total, bell.dot_color) == (600, WARNING_COLOR)
+
+    bell.set_counts(warnings=600, errors=1)
+    assert (bell.total, bell.dot_color) == (601, ERROR_COLOR)
+
+
+def test_the_bell_follows_the_panel(panel, qtbot):
+    bell = LogBellIcon()
+    panel.counts_changed.connect(bell.set_counts)
+
+    logger.info("not counted")
+    logger.warning("a warning")
+    logger.error("an error")
+    panel.refresh()
+
+    assert (bell.warnings, bell.errors, bell.dot_color) == (1, 1, ERROR_COLOR)
+
+
+def test_copy_takes_the_selection_else_the_whole_section(panel):
+    logger.warning("first")
+    logger.warning("second")
+    panel.refresh()
+    clipboard = QtWidgets.QApplication.clipboard()
+
+    panel.warnings.copy()
+    assert clipboard.text().splitlines()[1].endswith("second")
+
+    cursor = panel.warnings.text.textCursor()
+    cursor.movePosition(QtGui.QTextCursor.Start)
+    cursor.movePosition(QtGui.QTextCursor.Down, QtGui.QTextCursor.KeepAnchor)
+    cursor.movePosition(QtGui.QTextCursor.EndOfBlock, QtGui.QTextCursor.KeepAnchor)
+    panel.warnings.text.setTextCursor(cursor)
+    panel.warnings.copy()
+    assert clipboard.text().splitlines()[0].endswith("first")
+    assert clipboard.text().splitlines()[1].endswith("second")
+
+
+def test_copy_as_github_markdown_adds_the_environment(panel, monkeypatch):
+    monkeypatch.setattr(log_panel_mod, "environment_markdown", lambda: "**Runtime**\n- python: 3.x")
+    logger.warning("a warning")
+    panel.refresh()
+
+    panel.warnings.copy_as_github_markdown()
+
+    markdown = QtWidgets.QApplication.clipboard().text()
+    assert markdown.startswith("### Warnings\n```text\n")
+    assert "a warning\n```\n" in markdown
+    assert "<details><summary>Environment</summary>\n\n**Runtime**\n- python: 3.x\n\n</details>" in markdown
+
+
+def test_markdown_hides_the_home_directory():
+    home = Path.home()
+    text = f"Skipping '{home / 'project'}' and '{home.as_posix()}/other'"
+
+    markdown = to_github_markdown("Warnings", text)
+
+    assert str(home) not in markdown
+    assert home.as_posix() not in markdown
+    assert "'~/other'" in markdown
+
+
+def test_markdown_fence_outlasts_backticks_in_the_text():
+    markdown = to_github_markdown("Log", "use ```code``` here")
+
+    assert markdown.splitlines()[1] == "````text"
+    assert markdown.splitlines()[-1] == "````"
+
+
+def test_the_bell_draws_its_dot_into_the_icon(qtbot):
+    bell = LogBellIcon()
+    without_dot = bell.icon().pixmap(64).toImage()
+
+    bell.set_counts(warnings=1, errors=0)
+
+    assert bell.icon().pixmap(64).toImage() != without_dot
+
+
+def test_main_window_has_the_bell_before_help_and_a_hidden_log_dock(main_window):
+    actions = main_window.toolbar.actions()
+    assert actions.index(main_window.helpAction) == actions.index(main_window.log_bell) + 1
+    dock = main_window.log_panel.parentWidget()
+    assert isinstance(dock, QtWidgets.QDockWidget)
+    assert dock.isHidden()
+
+    main_window.log_bell.trigger()
+    assert not dock.isHidden()
+
+    main_window.log_bell.trigger()
+    assert dock.isHidden()
+
+
+@pytest.mark.parametrize("theme", ["lightmode", "darkmode"])
+def test_the_bell_stays_in_the_toolbar_across_theme_changes(main_window, theme):
+    main_window.log_bell.set_counts(warnings=2, errors=0)
+
+    getattr(main_window, theme)()
+
+    assert main_window.log_bell in main_window.toolbar.actions()
+    assert main_window.log_bell.total == 2

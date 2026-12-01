@@ -35,6 +35,9 @@ from ._debug_utils import (
 _DEBUG_HANDLER_ATTR = "_dlc_debug_recorder"
 LOG_QUEUE_MAXLEN = 1000
 
+# Parent of every DeepLabCut logger
+DLC_LOGGER_NAME = "deeplabcut"
+
 # NOTE @C-Achard 2026-05-13: we may want to centralize env vars in a config/settings module in the future
 DLC_LOG_TIMING = _env_flag("DLC_LOG_TIMING", default=False)
 DLC_LOG_TIMING_THRESHOLD_MS = _env_optional_float("DLC_LOG_TIMING_THRESHOLD_MS", default=None)
@@ -204,7 +207,7 @@ class DebugSection:
 
 def install_debug_recorder(
     *,
-    logger_name: str = "deeplabcut",
+    logger_name: str = DLC_LOGGER_NAME,
     capacity: int = LOG_QUEUE_MAXLEN,
     handler_level: int = logging.INFO,
     ensure_logger_level: int | None = None,
@@ -252,7 +255,7 @@ def install_debug_recorder(
     return recorder
 
 
-def get_debug_recorder(*, logger_name: str = "deeplabcut") -> InMemoryDebugRecorder | None:
+def get_debug_recorder(*, logger_name: str = DLC_LOGGER_NAME) -> InMemoryDebugRecorder | None:
     logger = logging.getLogger(logger_name)
     recorder = getattr(logger, _DEBUG_HANDLER_ATTR, None)
     return recorder if isinstance(recorder, InMemoryDebugRecorder) else None
@@ -451,21 +454,32 @@ def collect_executable_summary(
 # --------------------------
 
 
-def format_debug_report(
-    *,
-    sections: Iterable[DebugSection],
-    logs_text: str,
-) -> str:
-    lines: list[str] = []
+def format_debug_sections(sections: Iterable[DebugSection], *, heading: str = "##") -> str:
+    """Render sections as Markdown: a heading per section, then one ``- key: value`` line per item.
 
+    Args:
+        sections: The sections to render.
+        heading: The Markdown heading marker, e.g. ``"####"`` to nest the sections under a higher heading.
+    """
+    lines: list[str] = []
     for section in sections:
-        lines.append(f"## {section.title}")
+        lines.append(f"{heading} {section.title}")
         if section.items:
             for k, v in section.items.items():
                 lines.append(f"- {k}: {v}")
         else:
             lines.append("- <no data>")
         lines.append("")
+    return "\n".join(lines)
+
+
+def format_debug_report(
+    *,
+    sections: Iterable[DebugSection],
+    logs_text: str,
+) -> str:
+    sections_text = format_debug_sections(sections)
+    lines: list[str] = [sections_text] if sections_text else []
 
     lines.append("## Recent logs")
     lines.append("```text")

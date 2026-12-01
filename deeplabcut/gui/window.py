@@ -49,6 +49,7 @@ from deeplabcut.gui.dialogs.config_errors import (
     format_config_error,
 )
 from deeplabcut.gui.gui_assets import get_style_qss, icon_from_resource, pixmap_from_resource
+from deeplabcut.gui.log_panel import add_log_panel
 from deeplabcut.gui.tabs import (
     AnalyzeVideos,
     CreateTrainingDataset,
@@ -163,6 +164,8 @@ class MainWindow(QMainWindow):
 
         self.create_actions()
         self.create_menu_bar()
+        self.log_panel, self.log_bell = add_log_panel(self)
+        self.theme_changed.connect(lambda theme: self.log_bell.set_bell(theme.icons[ThemedIcon.BELL]))
         self.apply_theme(DEFAULT_THEME)
         self.load_settings()
         self._toolbar = None
@@ -857,6 +860,7 @@ class MainWindow(QMainWindow):
         self.toolbar.clear()
         self.toolbar.addAction(self.newAction)
         self.toolbar.addAction(self.openAction)
+        self.toolbar.addAction(self.log_bell)
         self.toolbar.addAction(self.helpAction)
 
         size_policy = QSizePolicy()  # QtWidgets.QSizePolicy.Policy.Expanding
@@ -1380,6 +1384,7 @@ class MainWindow(QMainWindow):
         if answer == QtWidgets.QMessageBox.Yes:
             self._closing = True
             self.receiver.terminate()
+            self.log_panel.detach()
 
             if self._update_check_timer.isActive():
                 self._update_check_timer.stop()

@@ -28,6 +28,7 @@ from qtpy.QtWidgets import (
 )
 
 from deeplabcut.core.debug import (
+    DLC_LOGGER_NAME,
     ExecutableSpec,
     InMemoryDebugRecorder,
     LibrarySpec,
@@ -238,7 +239,7 @@ def show_debug_report_dialog(
     *,
     parent: QWidget,
     recorder: InMemoryDebugRecorder | None = None,
-    logger_name: str = "deeplabcut",
+    logger_name: str = DLC_LOGGER_NAME,
     libraries: Iterable[LibrarySpec | str] | None = None,
     executables: Iterable[ExecutableSpec | str] | None = None,
     include_module_paths: bool = False,
@@ -284,7 +285,7 @@ def create_generate_debug_log_action(
     *,
     parent: QWidget,
     recorder: InMemoryDebugRecorder | None = None,
-    logger_name: str = "deeplabcut",
+    logger_name: str = DLC_LOGGER_NAME,
     libraries: Iterable[LibrarySpec | str] | None = None,
     executables: Iterable[ExecutableSpec | str] | None = None,
     include_module_paths: bool = False,

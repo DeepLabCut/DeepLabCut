@@ -13,6 +13,7 @@ from collections.abc import Sequence
 
 from .debug_logger import (
     DLC_ALL_LIBS_SPECS,
+    DLC_LOGGER_NAME,
     DebugSection,
     ExecutableSpec,
     InMemoryDebugRecorder,
@@ -23,12 +24,14 @@ from .debug_logger import (
     collect_executable_summary,
     collect_version_summary,
     format_debug_report,
+    format_debug_sections,
     get_debug_recorder,
     install_debug_recorder,
     log_timing,
 )
 
 __all__: Sequence[str] = (
+    "DLC_LOGGER_NAME",
     "DLC_ALL_LIBS_SPECS",
     "ExecutableSpec",
     "DebugSection",
@@ -40,6 +43,7 @@ __all__: Sequence[str] = (
     "collect_executable_summary",
     "collect_version_summary",
     "format_debug_report",
+    "format_debug_sections",
     "get_debug_recorder",
     "install_debug_recorder",
     "log_timing",
