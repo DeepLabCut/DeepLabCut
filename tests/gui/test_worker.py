@@ -12,7 +12,7 @@ import pytest
 pytest.importorskip("qtpy.QtWidgets")
 pytest.importorskip("pytestqt")
 
-from PySide6 import QtCore
+from qtpy import QtCore
 
 from deeplabcut.gui.utils import CaptureWorker, Worker, move_to_separate_thread
 
