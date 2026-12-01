@@ -296,12 +296,11 @@ class CreateVideos(DefaultTab):
             )
 
     def build_skeleton(self, *args):
-        from deeplabcut.gui.widgets import SkeletonBuilder
+        from deeplabcut.gui.widgets import open_skeleton_builder
 
         if self.skeleton_builder is None:
-            self.skeleton_builder = SkeletonBuilder(
-                config_path=self.root.config_path,
-                parent=self.root,
-            )
+            self.skeleton_builder = open_skeleton_builder(self.root.config_path, self.root)
+            if self.skeleton_builder is None:
+                return
             self.skeleton_builder.destroyed.connect(self._on_skeleton_builder_destroyed)
             self.skeleton_builder.show()

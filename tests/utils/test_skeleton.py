@@ -608,7 +608,10 @@ def test_init_loads_the_image_of_a_legacy_string_index(monkeypatch, project, col
     assert [p.parts for p in imread_calls] == [expected.parts]
 
 
-def test_init_error_reports_inspected_and_skipped_folders(monkeypatch, project, collected_data, write_collected_data):
+def test_init_error_reports_inspected_and_skipped_folders(
+    monkeypatch, caplog, project, collected_data, write_collected_data
+):
+    """The error counts the folders and refers to the per-folder warnings instead of repeating them."""
     project_path, cfg_path = project()
     labeled_data = project_path / "labeled-data"
     (labeled_data / "no_h5_a").mkdir()
@@ -619,16 +622,17 @@ def test_init_error_reports_inspected_and_skipped_folders(monkeypatch, project, 
     )
     patch_builder_ui(monkeypatch)
 
-    with pytest.raises(IOError, match="No labeled data were found") as excinfo:
+    with caplog.at_level("WARNING"), pytest.raises(IOError, match="No labeled data were found") as excinfo:
         SkeletonBuilder(str(cfg_path))
 
     message = str(excinfo.value)
     assert "3 folder(s) were inspected" in message
-    assert "3 of which had to be skipped" in message
-    assert "'no_h5_a': CollectedData_" in message
-    assert "'no_h5_b': CollectedData_" in message
-    assert "'all_nan': no frame is labeled" in message
+    assert "3 of which had to be skipped; see above warning" in message
     assert "deeplabcut.label_frames" in message
+    assert "no_h5_a" not in message
+    assert "Skipping 'no_h5_a': CollectedData_TestScorer.h5 was not found" in caplog.text
+    assert "Skipping 'no_h5_b': CollectedData_TestScorer.h5 was not found" in caplog.text
+    assert "Skipping 'all_nan': no frame is labeled" in caplog.text
 
 
 def _empty_hdf_store(path):
@@ -644,24 +648,23 @@ def _empty_hdf_store(path):
     ],
     ids=["empty", "not-hdf5", "no-table"],
 )
-def test_init_error_says_what_is_wrong_with_an_unreadable_file(monkeypatch, project, write, expected):
-    """The reason states what was checked, never the library's error (e.g. PyTables' HDF5 error stack)."""
+def test_init_warns_what_is_wrong_with_an_unreadable_file(monkeypatch, caplog, project, write, expected):
+    """The warning states what was checked, never the library's error (e.g. PyTables' HDF5 error stack)."""
     project_path, cfg_path = project()
     folder = project_path / "labeled-data" / "unreadable"
     folder.mkdir()
     write(folder / "CollectedData_TestScorer.h5")
     patch_builder_ui(monkeypatch)
 
-    with pytest.raises(IOError, match="No labeled data were found") as excinfo:
+    with caplog.at_level("WARNING"), pytest.raises(IOError, match="No labeled data were found"):
         SkeletonBuilder(str(cfg_path))
 
-    message = str(excinfo.value)
-    assert f"'unreadable': CollectedData_TestScorer.h5 {expected}" in message
-    assert "error back trace" not in message
-    assert "CollectedData_TestScorer.csv" not in message
+    assert f"Skipping 'unreadable': CollectedData_TestScorer.h5 {expected}" in caplog.text
+    assert "error back trace" not in caplog.text
+    assert "CollectedData_TestScorer.csv" not in caplog.text
 
 
-def test_init_error_points_to_the_csv_beside_an_unreadable_file(monkeypatch, project):
+def test_init_warning_points_to_the_csv_beside_an_unreadable_file(monkeypatch, caplog, project):
     project_path, cfg_path = project()
     folder = project_path / "labeled-data" / "unreadable"
     folder.mkdir()
@@ -669,13 +672,13 @@ def test_init_error_points_to_the_csv_beside_an_unreadable_file(monkeypatch, pro
     (folder / "CollectedData_TestScorer.csv").write_text("scorer,TestScorer\n")
     patch_builder_ui(monkeypatch)
 
-    with pytest.raises(IOError, match="No labeled data were found") as excinfo:
+    with caplog.at_level("WARNING"), pytest.raises(IOError, match="No labeled data were found"):
         SkeletonBuilder(str(cfg_path))
 
-    assert "CollectedData_TestScorer.csv, saved beside it, may still hold the labels" in str(excinfo.value)
+    assert "CollectedData_TestScorer.csv, saved beside it, may still hold the labels" in caplog.text
 
 
-def test_init_error_names_a_missing_labeled_frame(monkeypatch, project, collected_data, write_collected_data):
+def test_init_warning_names_a_missing_labeled_frame(monkeypatch, caplog, project, collected_data, write_collected_data):
     project_path, cfg_path = project()
     write_collected_data(
         project_path / "labeled-data" / "image_gone",
@@ -688,28 +691,11 @@ def test_init_error_names_a_missing_labeled_frame(monkeypatch, project, collecte
 
     monkeypatch.setattr(skeleton_mod.io, "imread", missing)
 
-    with pytest.raises(IOError, match="No labeled data were found") as excinfo:
+    with caplog.at_level("WARNING"), pytest.raises(IOError, match="No labeled data were found"):
         SkeletonBuilder(str(cfg_path))
 
-    message = str(excinfo.value)
-    assert "'image_gone': labeled frame 'labeled-data/image_gone/img001.png' is missing" in message
-    assert "Errno" not in message
-
-
-def test_init_error_truncates_skip_reasons(monkeypatch, project):
-    project_path, cfg_path = project()
-    labeled_data = project_path / "labeled-data"
-    for i in range(7):
-        (labeled_data / f"no_h5_{i}").mkdir()
-    patch_builder_ui(monkeypatch)
-
-    with pytest.raises(IOError, match="No labeled data were found") as excinfo:
-        SkeletonBuilder(str(cfg_path))
-
-    message = str(excinfo.value)
-    assert "'no_h5_4'" in message
-    assert "'no_h5_5'" not in message
-    assert "and 2 more; see the warnings above" in message
+    assert "Skipping 'image_gone': labeled frame 'labeled-data/image_gone/img001.png' is missing" in caplog.text
+    assert "Errno" not in caplog.text
 
 
 def test_init_still_ignores_cropped_and_labeled_folders(monkeypatch, project, collected_data, write_collected_data):
