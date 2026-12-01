@@ -1511,62 +1511,59 @@ def create_training_model_comparison(
             stacklevel=2,
         )
 
-    # create log file
-    log_file_name = str(Path(cfg["project_path"]) / "training_model_comparison.log")
-    logger = logging.getLogger("training_model_comparison")
-    if not logger.handlers:
-        logger = logging.getLogger("training_model_comparison")
-        hdlr = logging.FileHandler(log_file_name)
-        formatter = logging.Formatter("%(asctime)s %(levelname)s %(message)s")
-        hdlr.setFormatter(formatter)
-        logger.addHandler(hdlr)
-        logger.setLevel(logging.INFO)
-    else:
-        pass
+    # One handler per call, so each project's comparisons go to that project's file
+    log_file = logging.FileHandler(Path(cfg["project_path"]) / "training_model_comparison.log")
+    log_file.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    comparison_logger = logger.getChild("training_model_comparison")
+    comparison_logger.setLevel(logging.INFO)
+    comparison_logger.addHandler(log_file)
+    try:
+        existing_shuffles = get_existing_shuffle_indices(cfg)
+        if len(existing_shuffles) == 0:
+            largestshuffleindex = 0
+        else:
+            largestshuffleindex = existing_shuffles[-1] + 1
 
-    existing_shuffles = get_existing_shuffle_indices(cfg)
-    if len(existing_shuffles) == 0:
-        largestshuffleindex = 0
-    else:
-        largestshuffleindex = existing_shuffles[-1] + 1
+        shuffle_list = []
+        for shuffle in range(num_shuffles):
+            trainIndices, testIndices = mergeandsplit(cfg, trainindex=trainindex, uniform=True)
+            for idx_net, net in enumerate(net_types):
+                for idx_aug, aug in enumerate(augmenter_types):
+                    get_max_shuffle_idx = (
+                        largestshuffleindex
+                        + idx_aug
+                        + idx_net * len(augmenter_types)
+                        + shuffle * len(augmenter_types) * len(net_types)
+                    )
 
-    shuffle_list = []
-    for shuffle in range(num_shuffles):
-        trainIndices, testIndices = mergeandsplit(cfg, trainindex=trainindex, uniform=True)
-        for idx_net, net in enumerate(net_types):
-            for idx_aug, aug in enumerate(augmenter_types):
-                get_max_shuffle_idx = (
-                    largestshuffleindex
-                    + idx_aug
-                    + idx_net * len(augmenter_types)
-                    + shuffle * len(augmenter_types) * len(net_types)
-                )
+                    shuffle_list.append(get_max_shuffle_idx)
+                    log_info = str(
+                        "Shuffle index:"
+                        + str(get_max_shuffle_idx)
+                        + ", net_type:"
+                        + net
+                        + ", augmenter_type:"
+                        + aug
+                        + ", trainsetindex:"
+                        + str(trainindex)
+                        + ", frozen shuffle ID:"
+                        + str(shuffle)
+                    )
+                    create_training_dataset(
+                        cfg,
+                        Shuffles=[get_max_shuffle_idx],
+                        net_type=net,
+                        trainIndices=[trainIndices],
+                        testIndices=[testIndices],
+                        augmenter_type=aug,
+                        userfeedback=userfeedback,
+                    )
+                    comparison_logger.info(log_info)
 
-                shuffle_list.append(get_max_shuffle_idx)
-                log_info = str(
-                    "Shuffle index:"
-                    + str(get_max_shuffle_idx)
-                    + ", net_type:"
-                    + net
-                    + ", augmenter_type:"
-                    + aug
-                    + ", trainsetindex:"
-                    + str(trainindex)
-                    + ", frozen shuffle ID:"
-                    + str(shuffle)
-                )
-                create_training_dataset(
-                    cfg,
-                    Shuffles=[get_max_shuffle_idx],
-                    net_type=net,
-                    trainIndices=[trainIndices],
-                    testIndices=[testIndices],
-                    augmenter_type=aug,
-                    userfeedback=userfeedback,
-                )
-                logger.info(log_info)
-
-    return shuffle_list
+        return shuffle_list
+    finally:
+        comparison_logger.removeHandler(log_file)
+        log_file.close()
 
 
 def create_training_dataset_from_existing_split(
