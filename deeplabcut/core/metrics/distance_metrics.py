@@ -116,7 +116,8 @@ def compute_oks(
         pose_data.append((gt, pred, oks_matrix))
 
     if total_gt == 0:
-        # No GT contains at least 2 valid keypoints, so mAP/mAR are undefined
+        # No GT individual can be scored by OKS (fewer than 2 visible keypoints, no
+        # spatial extent, or no GT at all), so mAP/mAR are undefined
         warnings.warn(
             "Could not compute mAP/mAR: OKS needs ground truth individuals with at least "
             "2 visible keypoints spanning a non-zero area, and none meet this requirement.\n"
