@@ -53,7 +53,7 @@ def _format_line(record: RecordedLog) -> str:
 
 
 _HEADER_RADIUS = 8
-_PILL_OVERLAP = 10
+_PILL_OVERLAP = 2 * _HEADER_RADIUS
 
 
 class _TitleWithCount(QtWidgets.QWidget):
@@ -126,7 +126,7 @@ class LogSection(QtWidgets.QWidget):
         self.header.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         self.header.setStyleSheet(
             "QToolButton { border: none; font-weight: bold; text-align: left;"
-            f" background-color: palette(button); border-radius: {_HEADER_RADIUS}px; padding: 1px 6px; }}"
+            f" border-radius: {_HEADER_RADIUS}px; padding: 1px 6px; }}"
         )
         self.header.toggled.connect(self.set_expanded)
 
