@@ -85,7 +85,7 @@ class SkeletonBuilder:
                 # platform the frames were annotated on
                 parts = [p for c in row for p in str(c).replace("\\", "/").split("/")]
                 image = io.imread(Path(self.cfg["project_path"]).joinpath(*parts))
-            except (ValueError, IndexError, OSError, KeyError) as e:
+            except (ValueError, IndexError, OSError, KeyError, RuntimeError) as e:
                 n_skipped += 1
                 logger.warning(f"Skipping '{folder.name}': {e}")
                 self.df = prev_df
