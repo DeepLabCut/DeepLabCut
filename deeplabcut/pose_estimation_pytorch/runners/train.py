@@ -39,6 +39,8 @@ from deeplabcut.pose_estimation_pytorch.runners.logger import (
 from deeplabcut.pose_estimation_pytorch.runners.snapshots import TorchSnapshotManager
 from deeplabcut.pose_estimation_pytorch.task import Task
 
+logger = logging.getLogger(__name__)
+
 
 class TrainingRunner(Runner, Generic[ModelType], metaclass=ABCMeta):
     """Base TrainingRunner class.
@@ -227,21 +229,21 @@ class TrainingRunner(Runner, Generic[ModelType], metaclass=ABCMeta):
             msg = f"Epoch {e}/{epochs} (lr={lr}), train loss {float(train_loss):.5f}"
             if e % self.eval_interval == 0:
                 with torch.no_grad():
-                    logging.info(f"Training for epoch {e} done, starting evaluation")
+                    logger.info(f"Training for epoch {e} done, starting evaluation")
                     valid_loss = self._epoch(valid_loader, mode="eval", display_iters=display_iters)
                     if self._print_valid_loss:
                         msg += f", valid loss {float(valid_loss):.5f}"
             msg += self._gpu_usage_str()
 
             self.snapshot_manager.update(e, self.state_dict(), last=(e == epochs))
-            logging.info(msg)
+            logger.info(msg)
 
             epoch_metrics = self._metadata.get("metrics")
             if e % self.eval_interval == 0 and epoch_metrics is not None and len(epoch_metrics) > 0:
-                logging.info("Model performance:")
+                logger.info("Model performance:")
                 line_length = max([len(name) for name in epoch_metrics.keys()]) + 2
                 for name, score in epoch_metrics.items():
-                    logging.info(f"  {(name + ':').ljust(line_length)}{score:6.2f}")
+                    logger.info(f"  {(name + ':').ljust(line_length)}{score:6.2f}")
 
     def _epoch(
         self,
@@ -278,7 +280,7 @@ class TrainingRunner(Runner, Generic[ModelType], metaclass=ABCMeta):
             if "total_loss" in losses_dict:
                 epoch_loss.append(losses_dict["total_loss"])
                 if (i + 1) % display_iters == 0 and mode != "eval":
-                    logging.info(
+                    logger.info(
                         f"Number of iterations: {i + 1}, "
                         f"loss: {losses_dict['total_loss']:.5f}, "
                         f"lr: {self.optimizer.param_groups[0]['lr']}"
@@ -331,7 +333,7 @@ class TrainingRunner(Runner, Generic[ModelType], metaclass=ABCMeta):
                 schedulers.load_scheduler_state(self.scheduler, snapshot["scheduler"])
                 loaded_state_dict = True
             except ValueError as err:
-                logging.warning(
+                logger.warning(
                     "Failed to load the scheduler state_dict. The scheduler will "
                     "restart at epoch 0. This is expected if the scheduler "
                     "configuration was edited since the original snapshot was "
@@ -339,7 +341,7 @@ class TrainingRunner(Runner, Generic[ModelType], metaclass=ABCMeta):
                 )
 
         if not loaded_state_dict and self.starting_epoch > 0:
-            logging.info(f"Setting the scheduler starting epoch to {self.starting_epoch}")
+            logger.info(f"Setting the scheduler starting epoch to {self.starting_epoch}")
             self.scheduler.last_epoch = self.starting_epoch
 
 
@@ -628,7 +630,7 @@ class DetectorTrainingRunner(TrainingRunner[BaseDetector]):
             }
         except ModuleNotFoundError:
             if not self._pycoco_warning_displayed:
-                logging.info(
+                logger.info(
                     "\nNote:\n"
                     "Cannot compute bounding box metrics as ``pycocotools`` is not "
                     "installed. If you want bounding box mAP metrics when training "

@@ -34,6 +34,8 @@ except ImportError:
 import deeplabcut.pose_estimation_pytorch.registry as deeplabcut_pose_estimation_pytorch_registry
 from deeplabcut.pose_estimation_pytorch.models.model import PoseModel
 
+logger = logging.getLogger(__name__)
+
 LOGGER = deeplabcut_pose_estimation_pytorch_registry.Registry(
     "loggers", build_func=deeplabcut_pose_estimation_pytorch_registry.build_from_cfg
 )
@@ -332,7 +334,7 @@ class WandbLogger(ImageLoggerMixin, BaseLogger):
         with output_path.open("w") as f:
             yaml.safe_dump(wandb_info, f)
 
-        logging.info(f"WandB run info saved to {output_path}")
+        logger.info(f"WandB run info saved to {output_path}")
 
     def log(self, metrics: dict[str, Any], step: int | None = None) -> None:
         """Logs metrics from runs.
@@ -467,7 +469,7 @@ class CSVLogger(BaseLogger):
 
     def _load_existing_data(self) -> None:
         """Loads existing CSV data if the log file exists."""
-        logging.info(f"Loading existing CSV data from {self.log_file}")
+        logger.info(f"Loading existing CSV data from {self.log_file}")
         try:
             with Path(self.log_file).open(newline="") as f:
                 reader = csv.DictReader(f)
@@ -486,7 +488,7 @@ class CSVLogger(BaseLogger):
                     try:
                         step = int(row["step"])
                     except (ValueError, KeyError):
-                        logging.warning(f"Invalid step value in row: {row}")
+                        logger.warning(f"Invalid step value in row: {row}")
                         continue
 
                     # Convert metric values: empty strings -> None, numeric strings -> float
@@ -505,7 +507,7 @@ class CSVLogger(BaseLogger):
                     metric_store.append(step_metrics)
 
         except Exception as e:
-            logging.warning(f"Failed to load existing CSV data from {self.log_file}: {e}. Starting with empty log.")
+            logger.warning(f"Failed to load existing CSV data from {self.log_file}: {e}. Starting with empty log.")
             return
         self._steps.extend(steps)
         self._metric_store.extend(metric_store)
