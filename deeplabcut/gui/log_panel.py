@@ -222,7 +222,7 @@ class LogSection(QtWidgets.QWidget):
 
 
 class LogPanel(QtWidgets.QWidget):
-    """Log, Warnings and Errors sections following the debug recorder of the ``deeplabcut`` logger.
+    """Logs, Warnings and Errors sections following the debug recorder of the ``deeplabcut`` logger.
 
     Every ``REFRESH_INTERVAL_MS``, each section takes what the recorder kept since the last refresh in one update, so
     a burst of records, or a backlog built while the GUI thread was blocked, costs one bounded refresh; the recorder

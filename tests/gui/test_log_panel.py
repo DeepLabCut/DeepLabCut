@@ -102,7 +102,7 @@ def test_only_warnings_and_errors_expand_on_their_first_line(panel):
     assert panel.warnings.pill.text() == "1"
     assert panel.warnings.pill.isVisibleTo(panel.warnings)
     assert not panel.errors.pill.isVisibleTo(panel.errors)
-    assert panel.log.header.text() == "Log"
+    assert panel.log.header.text() == "Logs"
     assert panel.log.pill.text() == "1"
 
 
@@ -250,12 +250,12 @@ def test_debug_dialog_passes_the_checked_levels_to_its_provider(qtbot):
         calls.append(list(levels))
         return "report"
 
-    dialog = DebugTextDialog(title="t", text_provider=provider, filters=["Errors", "Warnings", "Log"])
+    dialog = DebugTextDialog(title="t", text_provider=provider, filters=["Errors", "Warnings", "Logs"])
     qtbot.addWidget(dialog)
     dialog.refresh_text()
-    assert calls[-1] == ["Errors", "Warnings", "Log"]  # all checked by default
+    assert calls[-1] == ["Errors", "Warnings", "Logs"]  # all checked by default
 
-    dialog._filters["Log"].setChecked(False)
+    dialog._filters["Logs"].setChecked(False)
     assert calls[-1] == ["Errors", "Warnings"]
 
     dialog.set_checked_filters(["Errors"])

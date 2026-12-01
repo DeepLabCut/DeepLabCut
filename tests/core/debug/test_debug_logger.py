@@ -512,7 +512,7 @@ def test_recorder_filters_by_level_group_in_logged_order(logger_name: str, clean
     logger.warning("w1")
 
     assert [r.message for r in recorder.snapshot(levels=[LogLevelGroup.ERRORS])] == ["e1", "c1"]
-    assert [r.message for r in recorder.snapshot(levels=["Warnings", "Log"])] == ["i1", "w1"]
+    assert [r.message for r in recorder.snapshot(levels=["Warnings", "Logs"])] == ["i1", "w1"]
     text = recorder.render_text(levels=[LogLevelGroup.WARNINGS])
     assert "w1" in text
     assert "e1" not in text

@@ -90,7 +90,7 @@ class LogLevelGroup(str, Enum):
 
     ERRORS = "Errors"
     WARNINGS = "Warnings"
-    LOG = "Log"
+    LOG = "Logs"
 
     @classmethod
     def of(cls, levelno: int) -> LogLevelGroup:
