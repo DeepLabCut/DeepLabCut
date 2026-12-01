@@ -32,8 +32,14 @@ _VALID_QT_APIS = tuple(api for _, api in _MODULE_TO_QT_API)
 _INSTALL_DOCS_URL = "https://deeplabcut.github.io/DeepLabCut/docs/installation.html"
 
 
-def _no_binding_message() -> str:
-    if find_spec("PySide6") is None:
+def _no_binding_message(qtpy_missing: bool = False) -> str:
+    if qtpy_missing:
+        cause = (
+            "The DeepLabCut GUI could not start: the Qt compatibility layer 'qtpy' is not installed.\n\n"
+            "Install the GUI dependencies with\n"
+            "    pip install 'deeplabcut[gui]'"
+        )
+    elif find_spec("PySide6") is None:
         cause = (
             "The DeepLabCut GUI could not start: the graphics libraries it needs are not installed.\n\n"
             "Install the GUI dependencies with\n"
@@ -74,7 +80,7 @@ if not _user_qt_api:
 try:
     import qtpy  # noqa: F401  imported side effect: binding selection
 except ImportError as err:
-    raise ImportError(_no_binding_message()) from err
+    raise ImportError(_no_binding_message(qtpy_missing=err.name == "qtpy")) from err
 
 # qtpy rewrites QT_API to the binding it actually loaded, but be explicit:
 # matplotlib's backends/qt_compat.py also reads QT_API and must not end up on a
