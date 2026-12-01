@@ -17,7 +17,7 @@ pytest.importorskip("pytestqt")
 
 from qtpy import QtGui, QtWidgets
 
-from deeplabcut.core.debug import LogLevelGroup
+from deeplabcut.core.debug import InMemoryDebugRecorder, LogLevelGroup
 from deeplabcut.gui import log_panel as log_panel_mod
 from deeplabcut.gui.dialogs.debug_dialog import DebugTextDialog
 from deeplabcut.gui.log_panel import (
@@ -31,13 +31,34 @@ logger = logging.getLogger("deeplabcut.tests.log_panel")
 
 
 @pytest.fixture
-def panel(qtbot, caplog):
-    # The GUI lowers the ``deeplabcut`` logger to INFO (install_debug_recorder); do the same here
+def recorder(caplog):
+    """A fresh recorder on the ``deeplabcut`` logger, at INFO like the GUI's, removed afterwards."""
     caplog.set_level(logging.INFO, logger="deeplabcut")
-    widget = LogPanel()
+    recorder = InMemoryDebugRecorder(capacity=1000, level=logging.INFO)
+    root = logging.getLogger("deeplabcut")
+    root.addHandler(recorder)
+    yield recorder
+    root.removeHandler(recorder)
+
+
+@pytest.fixture
+def panel(qtbot, recorder):
+    widget = LogPanel(recorder)
     qtbot.addWidget(widget)
     yield widget
     widget.detach()
+
+
+def test_records_from_before_the_panel_show_on_its_first_refresh(qtbot, recorder):
+    logger.warning("logged at startup")
+    widget = LogPanel(recorder)
+    qtbot.addWidget(widget)
+    try:
+        widget.refresh()
+
+        assert "logged at startup" in widget.warnings.text.toPlainText()
+    finally:
+        widget.detach()
 
 
 def test_records_go_to_the_section_of_their_level(panel):
@@ -124,10 +145,9 @@ def test_a_section_collapsed_by_the_user_stays_collapsed(panel):
     assert not panel.warnings.expanded
 
 
-def test_each_section_keeps_its_own_line_cap(qtbot, caplog, monkeypatch):
-    caplog.set_level(logging.INFO, logger="deeplabcut")
+def test_each_section_keeps_its_own_line_cap(qtbot, recorder, monkeypatch):
     monkeypatch.setattr(log_panel_mod, "WARNING_LINE_CAP", 3)
-    widget = LogPanel()
+    widget = LogPanel(recorder)
     qtbot.addWidget(widget)
     try:
         for i in range(5):
@@ -142,8 +162,8 @@ def test_each_section_keeps_its_own_line_cap(qtbot, caplog, monkeypatch):
         widget.detach()
 
 
-def test_a_backlog_from_a_worker_thread_is_bounded_and_shown_in_one_refresh(panel, monkeypatch):
-    """While the GUI thread is busy (e.g. training), records are buffered up to the cap, not queued as events."""
+def test_a_backlog_from_a_worker_thread_is_bounded_and_shown_in_one_refresh(panel, recorder, monkeypatch):
+    """While the GUI thread is busy (e.g. training), the recorder keeps records up to its cap; no events queue."""
     cap = panel.log.text.maximumBlockCount()
     n = 3 * cap
 
@@ -157,7 +177,7 @@ def test_a_backlog_from_a_worker_thread_is_bounded_and_shown_in_one_refresh(pane
     worker.join()
 
     assert panel.log.count == 0  # nothing reached a widget from the worker thread
-    assert len(panel._handler._pending[logging.INFO].lines) == cap
+    assert len(recorder.snapshot(levels=[LogLevelGroup.LOG])) == cap
 
     appended = []
     monkeypatch.setattr(panel.log.text, "appendPlainText", appended.append)

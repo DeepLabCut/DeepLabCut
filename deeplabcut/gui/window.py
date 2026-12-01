@@ -173,7 +173,7 @@ class MainWindow(QMainWindow):
 
         self.create_actions()
         self.create_menu_bar()
-        self.log_panel, self.log_bell = add_log_panel(self)
+        self.log_panel, self.log_bell = add_log_panel(self, self._debug_recorder)
         self.theme_changed.connect(lambda theme: self.log_bell.set_bell(theme.icons[ThemedIcon.BELL]))
         self.apply_theme(DEFAULT_THEME)
         self.load_settings()

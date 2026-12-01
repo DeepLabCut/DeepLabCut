@@ -593,3 +593,38 @@ def test_mask_home_covers_the_windows_short_name():
         pytest.skip("TEMP is not an 8.3 path under the home directory on this machine")
 
     assert redact_user_home(short).startswith("~")
+
+
+def test_new_since_counts_every_record_and_returns_only_those_kept(logger_name: str, clean_logger):
+    logger = clean_logger
+    recorder = install_debug_recorder(logger_name=logger_name, capacity=3, handler_level=logging.DEBUG)
+    for i in range(5):
+        logger.info("info %d", i)
+    logger.warning("w")
+
+    new = recorder.new_since({})
+    total, records = new[LogLevelGroup.LOG]
+    assert total == 5
+    assert [r.message for r in records] == ["info 2", "info 3", "info 4"]
+    assert new[LogLevelGroup.WARNINGS][0] == 1
+
+    seen = {group: total for group, (total, _) in new.items()}
+    logger.info("info 5")
+    new = recorder.new_since(seen)
+    assert new[LogLevelGroup.LOG] == (6, [recorder.snapshot()[-1]])
+    assert new[LogLevelGroup.WARNINGS] == (1, [])
+
+
+def test_new_since_restarts_after_clear(logger_name: str, clean_logger):
+    logger = clean_logger
+    recorder = install_debug_recorder(logger_name=logger_name, capacity=5, handler_level=logging.DEBUG)
+    for i in range(3):
+        logger.info("before %d", i)
+    seen = {group: total for group, (total, _) in recorder.new_since({}).items()}
+
+    recorder.clear()
+    logger.info("after")
+
+    total, records = recorder.new_since(seen)[LogLevelGroup.LOG]
+    assert total == 1
+    assert [r.message for r in records] == ["after"]

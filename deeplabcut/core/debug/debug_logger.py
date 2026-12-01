@@ -135,6 +135,8 @@ class InMemoryDebugRecorder(logging.Handler):
             group: deque(maxlen=max(1, int(capacity))) for group in LogLevelGroup
         }
         self._sequence = itertools.count()
+        # Records ever recorded per group, kept or not; readers compare it with what they have seen
+        self._totals: dict[LogLevelGroup, int] = dict.fromkeys(LogLevelGroup, 0)
         self._lock = threading.Lock()
         self._dropped = 0
 
@@ -159,8 +161,10 @@ class InMemoryDebugRecorder(logging.Handler):
                 levelno=int(getattr(record, "levelno", logging.NOTSET)),
             )
 
+            group = LogLevelGroup.of(snap.levelno)
             with self._lock:
-                self._groups[LogLevelGroup.of(snap.levelno)].append((next(self._sequence), snap))
+                self._groups[group].append((next(self._sequence), snap))
+                self._totals[group] += 1
 
         except Exception:
             # Fail open: never let diagnostics interfere with runtime behavior.
@@ -174,9 +178,31 @@ class InMemoryDebugRecorder(logging.Handler):
             with self._lock:
                 for records in self._groups.values():
                     records.clear()
+                self._totals = dict.fromkeys(LogLevelGroup, 0)
                 self._dropped = 0
         except Exception:
             pass
+
+    def new_since(self, seen: Mapping[LogLevelGroup, int]) -> dict[LogLevelGroup, tuple[int, list[RecordedLog]]]:
+        """Per group, the records ever recorded, and those kept that came after the first ``seen[group]``.
+
+        For readers that follow the recorder, e.g. a log viewer: pass the totals of the previous call. When more
+        records came than are kept, only the kept ones are returned; the total still counts them all. After
+        ``clear()``, totals restart from zero and every kept record is new.
+
+        Args:
+            seen: Per group, the total the reader has seen; missing groups count as zero.
+        """
+        result = {}
+        with self._lock:
+            for group, records in self._groups.items():
+                total = self._totals[group]
+                new = total - seen.get(group, 0)
+                if new < 0:  # cleared since
+                    new = total
+                kept = list(records)[-new:] if new else []
+                result[group] = (total, [record for _, record in kept])
+        return result
 
     def snapshot(self, *, levels: Collection[LogLevelGroup | str] | None = None) -> list[RecordedLog]:
         """The records kept, oldest first.

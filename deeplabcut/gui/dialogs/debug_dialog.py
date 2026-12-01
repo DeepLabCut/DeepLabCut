@@ -15,7 +15,7 @@ from collections.abc import Callable, Collection, Iterable, Sequence
 
 from qtpy import QtGui
 from qtpy.QtCore import Qt
-from qtpy.QtGui import QAction, QFontDatabase, QKeySequence, QTextCursor
+from qtpy.QtGui import QAction, QKeySequence, QTextCursor
 from qtpy.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -38,6 +38,7 @@ from deeplabcut.core.debug import (
     get_debug_recorder,
     install_debug_recorder,
 )
+from deeplabcut.gui.gui_assets import log_font
 
 
 def make_log_text_provider(
@@ -168,9 +169,7 @@ class DebugTextDialog(QDialog):
         self._text_edit.setReadOnly(True)
         self._text_edit.setLineWrapMode(QPlainTextEdit.NoWrap)
 
-        # Use a fixed-width system font for logs / reports
-        font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
-        self._text_edit.setFont(font)
+        self._text_edit.setFont(log_font())
 
         layout.addWidget(self._text_edit, stretch=1)
 

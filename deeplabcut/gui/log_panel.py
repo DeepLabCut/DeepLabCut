@@ -12,15 +12,20 @@
 
 from __future__ import annotations
 
-import logging
-import threading
-from collections import deque
+from datetime import datetime
 
 from qtpy import QtCore, QtGui, QtWidgets
 from qtpy.QtCore import Qt
 
-from deeplabcut.core.debug import DLC_LOGGER_NAME, LogLevelGroup
-from deeplabcut.gui.gui_assets import pixmap_from_resource
+from deeplabcut.core.debug import (
+    DLC_LOGGER_NAME,
+    InMemoryDebugRecorder,
+    LogLevelGroup,
+    RecordedLog,
+    get_debug_recorder,
+    install_debug_recorder,
+)
+from deeplabcut.gui.gui_assets import log_font, pixmap_from_resource
 
 LOG_LINE_CAP = 1000
 WARNING_LINE_CAP = 500
@@ -39,76 +44,16 @@ STRIP_GAP = 2
 REFRESH_INTERVAL_MS = 250
 
 
-class _LineFormatter(logging.Formatter):
-    """``HH:MM:SS logger  message``, the logger named relative to ``deeplabcut``."""
-
-    def __init__(self):
-        super().__init__("%(asctime)s %(short_name)s  %(message)s", datefmt="%H:%M:%S")
-
-    def format(self, record: logging.LogRecord) -> str:
-        name = record.name
-        prefix = f"{DLC_LOGGER_NAME}."
-        record.short_name = name[len(prefix) :] if name.startswith(prefix) else name
-        return super().format(record)
-
-
-class _Pending:
-    """Lines logged at one level since the panel last refreshed."""
-
-    def __init__(self, cap: int):
-        self.lines: deque[str] = deque(maxlen=cap)
-        self.count = 0
-
-
-class _BufferingLogHandler(logging.Handler):
-    """Buffer formatted lines per level, capped per category; no Qt.
-
-    No matter how long the GUI thread remains busy
-    (e.g. a worker blocking during training, which is something we should really fix eventually),
-    memory stays bounded and the panel clears the backlog in one ``take()``.
-    """
-
-    def __init__(self, caps: dict[int, int]):
-        """
-        Args:
-            caps: Line cap per section, keyed by the lowest level the section shows. A record goes to the
-                section with the highest such level not above its own.
-        """
-        super().__init__(min(caps))
-        self.setFormatter(_LineFormatter())
-        self._caps = caps
-        self._thresholds = sorted(caps, reverse=True)
-        self._lock = threading.Lock()
-        self._pending = {level: _Pending(cap) for level, cap in caps.items()}
-
-    def emit(self, record: logging.LogRecord) -> None:
-        try:
-            line = self.format(record)
-            pending = self._pending[next(t for t in self._thresholds if record.levelno >= t)]
-            with self._lock:
-                pending.lines.append(line)
-                pending.count += 1
-        except Exception:
-            self.handleError(record)
-
-    def take(self) -> dict[str, _Pending]:
-        """Return the pending lines per level, and start new buffers."""
-        with self._lock:
-            taken = self._pending
-            self._pending = {level: _Pending(cap) for level, cap in self._caps.items()}
-        return taken
+def _format_line(record: RecordedLog) -> str:
+    """``HH:MM:SS logger  message``, the logger named relative to ``deeplabcut``, then any traceback."""
+    prefix = f"{DLC_LOGGER_NAME}."
+    name = record.logger_name[len(prefix) :] if record.logger_name.startswith(prefix) else record.logger_name
+    line = f"{datetime.fromtimestamp(record.created):%H:%M:%S} {name}  {record.message}"
+    return f"{line}\n{record.exc_text.rstrip()}" if record.exc_text else line
 
 
 _HEADER_RADIUS = 8
 _PILL_OVERLAP = 10
-
-
-def _log_font() -> QtGui.QFont:
-    """A modern monospace font where installed, else the system's fixed-width one."""
-    font = QtGui.QFontDatabase.systemFont(QtGui.QFontDatabase.FixedFont)
-    font.setFamilies(["Cascadia Mono", "Consolas", "Menlo", "DejaVu Sans Mono", font.family()])
-    font.setPointSizeF(font.pointSizeF() - 1)
-    return font
 
 
 class _TitleWithCount(QtWidgets.QWidget):
@@ -150,10 +95,10 @@ class LogSection(QtWidgets.QWidget):
 
     The count is shown in a pill once non-zero: of the ``accent`` color,
     matching the bell's dot, or neutral if no color is set.
-    one. The panel draws a strip along the section's left edge, in ``strip_color``.
+    The panel draws a strip along the section's left edge, in ``strip_color``.
 
     Attributes:
-        min_level: The lowest level the section shows; higher levels may belong to another section.
+        group: The level group the section shows; its value is the section's title.
         accent: The section's color, e.g. ``ERROR_COLOR``; ``None`` for a neutral pill.
         strip_color: The accent, or ``LOG_STRIP_COLOR`` without one.
     """
@@ -163,16 +108,15 @@ class LogSection(QtWidgets.QWidget):
 
     def __init__(
         self,
-        title: str,
-        min_level: int,
+        group: LogLevelGroup,
         line_cap: int,
         *,
         accent: str | None = None,
         parent: QtWidgets.QWidget | None = None,
     ):
         super().__init__(parent)
-        self.title = title
-        self.min_level = min_level
+        self.group = group
+        self.title = group.value
         self.accent = accent
         self.strip_color = accent or LOG_STRIP_COLOR
         self.count = 0
@@ -200,8 +144,8 @@ class LogSection(QtWidgets.QWidget):
         self.text.setMaximumBlockCount(line_cap)
         self.text.setFrameShape(QtWidgets.QFrame.NoFrame)
         self.text.setStyleSheet("QPlainTextEdit { border: none; background: transparent; }")
-        self.text.setFont(_log_font())
-        self.text.setPlaceholderText(f"No {title.lower()} yet")
+        self.text.setFont(log_font())
+        self.text.setPlaceholderText(f"No {self.title.lower()} yet")
         self.text.setContextMenuPolicy(Qt.CustomContextMenu)
         self.text.customContextMenuRequested.connect(self._show_menu)
 
@@ -278,26 +222,34 @@ class LogSection(QtWidgets.QWidget):
 
 
 class LogPanel(QtWidgets.QWidget):
-    """Log, Warnings and Errors sections fed by the ``deeplabcut`` logger while the panel exists.
+    """Log, Warnings and Errors sections following the debug recorder of the ``deeplabcut`` logger.
 
-    Records are buffered by a handler and taken every ``REFRESH_INTERVAL_MS`` by a timer.
-    One update per section so that bursts of records, or a backlog built while the GUI thread was blocked,
-    only cost one bounded refresh.
+    Every ``REFRESH_INTERVAL_MS``, each section takes what the recorder kept since the last refresh in one update, so
+    a burst of records, or a backlog built while the GUI thread was blocked, costs one bounded refresh; the recorder
+    bounds the memory meanwhile. Records already recorded when the panel opens are shown on its first refresh.
     Log stays collapsed until opened; Warnings and Errors expand on their first line.
     """
 
     counts_changed = QtCore.Signal(int, int)  # warnings, errors
     report_requested = QtCore.Signal(str)  # a LogLevelGroup value, to open the debug report on
 
-    def __init__(self, parent: QtWidgets.QWidget | None = None):
+    def __init__(self, recorder: InMemoryDebugRecorder | None = None, parent: QtWidgets.QWidget | None = None):
+        """
+        Args:
+            recorder: The recorder to follow; by default the ``deeplabcut`` logger's, installed if missing.
+            parent: Owner widget.
+        """
         super().__init__(parent)
-        self.log = LogSection(LogLevelGroup.LOG.value, logging.INFO, LOG_LINE_CAP, parent=self)
-        self.warnings = LogSection(
-            LogLevelGroup.WARNINGS.value, logging.WARNING, WARNING_LINE_CAP, accent=WARNING_COLOR, parent=self
-        )
-        self.errors = LogSection(
-            LogLevelGroup.ERRORS.value, logging.ERROR, ERROR_LINE_CAP, accent=ERROR_COLOR, parent=self
-        )
+        if recorder is None:
+            recorder = get_debug_recorder(logger_name=DLC_LOGGER_NAME) or install_debug_recorder(
+                logger_name=DLC_LOGGER_NAME
+            )
+        self._recorder = recorder
+        self._seen: dict[LogLevelGroup, int] = {}
+
+        self.log = LogSection(LogLevelGroup.LOG, LOG_LINE_CAP, parent=self)
+        self.warnings = LogSection(LogLevelGroup.WARNINGS, WARNING_LINE_CAP, accent=WARNING_COLOR, parent=self)
+        self.errors = LogSection(LogLevelGroup.ERRORS, ERROR_LINE_CAP, accent=ERROR_COLOR, parent=self)
 
         self._layout = QtWidgets.QVBoxLayout(self)
         self._layout.setContentsMargins(6, 6, 6, 6)
@@ -310,9 +262,6 @@ class LogPanel(QtWidgets.QWidget):
         self._layout.addStretch()
         self._redistribute()
 
-        self._handler = _BufferingLogHandler({s.min_level: s.text.maximumBlockCount() for s in self.sections})
-        logging.getLogger(DLC_LOGGER_NAME).addHandler(self._handler)
-
         self._timer = QtCore.QTimer(self)
         self._timer.setInterval(REFRESH_INTERVAL_MS)
         self._timer.timeout.connect(self.refresh)
@@ -323,21 +272,27 @@ class LogPanel(QtWidgets.QWidget):
         return self.log, self.warnings, self.errors
 
     def detach(self) -> None:
-        """Stop receiving records; safe to call more than once."""
+        """Stop following the recorder; safe to call more than once."""
         self._timer.stop()
-        logging.getLogger(DLC_LOGGER_NAME).removeHandler(self._handler)
 
     @QtCore.Slot()
     def refresh(self) -> None:
-        """Show the lines buffered since the last refresh."""
-        pending = self._handler.take()
+        """Show what the recorder kept since the last refresh."""
+        new = self._recorder.new_since(self._seen)
+        counted = False
         for section in self.sections:
-            batch = pending[section.min_level]
+            total, records = new[section.group]
+            count = max(total - self._seen.get(section.group, 0), len(records))
+            self._seen[section.group] = total
+            if not count:
+                continue
             was_empty = section.count == 0
-            section.add_lines(list(batch.lines), batch.count)
-            if section is not self.log and was_empty and section.count:
+            cap = section.text.maximumBlockCount()
+            section.add_lines([_format_line(record) for record in records[-cap:]], count)
+            if section is not self.log and was_empty:
                 section.set_expanded(True)
-        if pending[self.warnings.min_level].count or pending[self.errors.min_level].count:
+            counted |= section is not self.log
+        if counted:
             self.counts_changed.emit(self.warnings.count, self.errors.count)
 
     def _redistribute(self, *_) -> None:
@@ -465,12 +420,14 @@ class LogBellIcon(QtGui.QAction):
         self.setIcon(QtGui.QIcon(pixmap))
 
 
-def add_log_panel(window: QtWidgets.QMainWindow) -> tuple[LogPanel, LogBellIcon]:
+def add_log_panel(
+    window: QtWidgets.QMainWindow, recorder: InMemoryDebugRecorder | None = None
+) -> tuple[LogPanel, LogBellIcon]:
     """Add the log panel, hidden, at the bottom of ``window``, and the bell action that toggles it.
 
-    The caller places the action, e.g. in its toolbar.
+    The caller places the action, e.g. in its toolbar. ``recorder`` is the one the panel follows; see ``LogPanel``.
     """
-    panel = LogPanel()
+    panel = LogPanel(recorder)
     dock = QtWidgets.QDockWidget("Log", window)
     dock.setObjectName("Log panel")
     dock.setWidget(panel)
