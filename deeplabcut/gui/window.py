@@ -37,7 +37,7 @@ import deeplabcut
 from deeplabcut import __version__ as DLC_VERSION
 from deeplabcut import auxiliaryfunctions
 from deeplabcut.core.config import ProjectConfig
-from deeplabcut.core.debug import install_debug_recorder
+from deeplabcut.core.debug import DLC_LOGGER_NAME, install_debug_recorder
 from deeplabcut.core.engine import Engine
 from deeplabcut.generate_training_dataset.metadata import get_shuffle_engine
 from deeplabcut.gui import components
@@ -48,6 +48,7 @@ from deeplabcut.gui.dialogs.config_errors import (
     ConfigErrorReport,
     format_config_error,
 )
+from deeplabcut.gui.dialogs.debug_dialog import show_debug_report_dialog
 from deeplabcut.gui.gui_assets import get_style_qss, icon_from_resource, pixmap_from_resource
 from deeplabcut.gui.log_panel import add_log_panel
 from deeplabcut.gui.tabs import (
@@ -82,6 +83,14 @@ warnings.filterwarnings(
 
 WINDOW_RESIZE_FACTOR = 0.8
 DEFAULT_MINIMUM_WIDTH, DEFAULT_MINIMUM_HEIGHT = 800, 600
+
+# Help > Generate debug log, and the log panel's "Open in debug report…"
+DEBUG_REPORT_OPTIONS = dict(
+    logger_name=DLC_LOGGER_NAME,
+    include_module_paths=False,
+    include_executable_paths=True,
+    log_limit=1000,
+)
 
 
 def _is_pose_config_validation_error(error: ValidationError) -> bool:
@@ -168,6 +177,11 @@ class MainWindow(QMainWindow):
         self.theme_changed.connect(lambda theme: self.log_bell.set_bell(theme.icons[ThemedIcon.BELL]))
         self.apply_theme(DEFAULT_THEME)
         self.load_settings()
+        self.log_panel.report_requested.connect(
+            lambda level: show_debug_report_dialog(
+                parent=self, recorder=self._debug_recorder, levels=[level], **DEBUG_REPORT_OPTIONS
+            )
+        )
         self._toolbar = None
         self.create_toolbar()
 
@@ -816,12 +830,7 @@ class MainWindow(QMainWindow):
         }
 
         self.buildDebugLogAction = create_generate_debug_log_action(
-            parent=self,
-            recorder=self._debug_recorder,
-            logger_name="deeplabcut",
-            include_module_paths=False,
-            include_executable_paths=True,
-            log_limit=1000,
+            parent=self, recorder=self._debug_recorder, **DEBUG_REPORT_OPTIONS
         )
 
     def create_menu_bar(self):

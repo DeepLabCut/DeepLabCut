@@ -9,7 +9,6 @@
 
 import logging
 import threading
-from pathlib import Path
 
 import pytest
 
@@ -18,13 +17,14 @@ pytest.importorskip("pytestqt")
 
 from qtpy import QtGui, QtWidgets
 
+from deeplabcut.core.debug import LogLevelGroup
 from deeplabcut.gui import log_panel as log_panel_mod
+from deeplabcut.gui.dialogs.debug_dialog import DebugTextDialog
 from deeplabcut.gui.log_panel import (
     ERROR_COLOR,
     WARNING_COLOR,
     LogBellIcon,
     LogPanel,
-    to_github_markdown,
 )
 
 logger = logging.getLogger("deeplabcut.tests.log_panel")
@@ -213,35 +213,43 @@ def test_copy_takes_the_selection_else_the_whole_section(panel):
     assert clipboard.text().splitlines()[1].endswith("second")
 
 
-def test_copy_as_github_markdown_adds_the_environment(panel, monkeypatch):
-    monkeypatch.setattr(log_panel_mod, "environment_markdown", lambda: "**Runtime**\n- python: 3.x")
-    logger.warning("a warning")
-    panel.refresh()
+def test_open_in_debug_report_asks_for_the_sections_level(panel, qtbot):
+    with qtbot.waitSignal(panel.report_requested) as blocker:
+        panel.warnings.report_requested.emit(panel.warnings.title)
 
-    panel.warnings.copy_as_github_markdown()
-
-    markdown = QtWidgets.QApplication.clipboard().text()
-    assert markdown.startswith("### Warnings\n```text\n")
-    assert "a warning\n```\n" in markdown
-    assert "<details><summary>Environment</summary>\n\n**Runtime**\n- python: 3.x\n\n</details>" in markdown
+    assert blocker.args == [LogLevelGroup.WARNINGS.value]
+    assert [s.title for s in panel.sections] == [
+        g.value for g in (LogLevelGroup.LOG, LogLevelGroup.WARNINGS, LogLevelGroup.ERRORS)
+    ]
 
 
-def test_markdown_hides_the_home_directory():
-    home = Path.home()
-    text = f"Skipping '{home / 'project'}' and '{home.as_posix()}/other'"
+def test_debug_dialog_passes_the_checked_levels_to_its_provider(qtbot):
+    calls = []
 
-    markdown = to_github_markdown("Warnings", text)
+    def provider(levels):
+        calls.append(list(levels))
+        return "report"
 
-    assert str(home) not in markdown
-    assert home.as_posix() not in markdown
-    assert "'~/other'" in markdown
+    dialog = DebugTextDialog(title="t", text_provider=provider, filters=["Errors", "Warnings", "Log"])
+    qtbot.addWidget(dialog)
+    dialog.refresh_text()
+    assert calls[-1] == ["Errors", "Warnings", "Log"]  # all checked by default
+
+    dialog._filters["Log"].setChecked(False)
+    assert calls[-1] == ["Errors", "Warnings"]
+
+    dialog.set_checked_filters(["Errors"])
+    assert dialog.checked_filters() == ["Errors"]
 
 
-def test_markdown_fence_outlasts_backticks_in_the_text():
-    markdown = to_github_markdown("Log", "use ```code``` here")
+def test_panel_request_opens_the_debug_report_on_that_level(main_window, monkeypatch):
+    monkeypatch.setattr("deeplabcut.core.debug.debug_logger.collect_debug_sections", lambda **kwargs: [])
 
-    assert markdown.splitlines()[1] == "````text"
-    assert markdown.splitlines()[-1] == "````"
+    main_window.log_panel.report_requested.emit(LogLevelGroup.ERRORS.value)
+
+    dialog = main_window._dlc_debug_dialog
+    assert dialog.checked_filters() == [LogLevelGroup.ERRORS.value]
+    dialog.close()
 
 
 def test_the_bell_draws_its_dot_into_the_icon(qtbot):

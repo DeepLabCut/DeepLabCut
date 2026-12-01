@@ -11,13 +11,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable, Sequence
 
 from qtpy import QtGui
 from qtpy.QtCore import Qt
 from qtpy.QtGui import QAction, QFontDatabase, QKeySequence, QTextCursor
 from qtpy.QtWidgets import (
     QApplication,
+    QCheckBox,
     QDialog,
     QHBoxLayout,
     QLabel,
@@ -32,6 +33,7 @@ from deeplabcut.core.debug import (
     ExecutableSpec,
     InMemoryDebugRecorder,
     LibrarySpec,
+    LogLevelGroup,
     build_debug_report,
     get_debug_recorder,
     install_debug_recorder,
@@ -61,8 +63,8 @@ def make_issue_report_provider(
     include_module_paths: bool = False,
     include_executable_paths: bool = True,
     log_limit: int = 300,
-) -> Callable[[], str]:
-    """Return a callable that builds a full DLC debug report.
+) -> Callable[[Collection[str]], str]:
+    """Return a callable that builds a full DLC debug report with the logs of the level groups it is given.
 
     ``libraries`` and ``executables`` are normalized to tuples so the returned
     provider can be called repeatedly even if the caller passed a generator or
@@ -71,7 +73,7 @@ def make_issue_report_provider(
     libraries_snapshot = None if libraries is None else tuple(libraries)
     executables_snapshot = None if executables is None else tuple(executables)
 
-    def _provider() -> str:
+    def _provider(levels: Collection[str]) -> str:
         return build_debug_report(
             recorder=recorder,
             libraries=libraries_snapshot,
@@ -79,6 +81,7 @@ def make_issue_report_provider(
             include_module_paths=include_module_paths,
             include_executable_paths=include_executable_paths,
             log_limit=log_limit,
+            levels=levels,
         )
 
     return _provider
@@ -93,6 +96,7 @@ class DebugTextDialog(QDialog):
     - display it read-only
     - copy it to clipboard
     - refresh it on demand
+    - offer filters as checkboxes, passing the checked ones to the callable
 
     It intentionally knows nothing about:
     - recorder internals
@@ -104,24 +108,34 @@ class DebugTextDialog(QDialog):
         self,
         *,
         title: str,
-        text_provider: Callable[[], str],
+        text_provider: Callable[..., str],
         parent: QWidget | None = None,
         initial_hint: str = "Read-only diagnostic output",
+        filters: Sequence[str] = (),
     ) -> None:
+        """
+        Args:
+            title: Window title.
+            text_provider: Returns the text; called with the checked filters when there are ``filters``.
+            parent: Owner widget.
+            initial_hint: Line shown above the text.
+            filters: Names shown as checkboxes, all checked at first.
+        """
         super().__init__(parent=parent)
         self.setWindowTitle(title)
         self.setModal(False)
         self.resize(950, 700)
 
         self._text_provider = text_provider
+        self._filters: dict[str, QCheckBox] = {}
 
-        self._build_ui(initial_hint=initial_hint)
+        self._build_ui(initial_hint=initial_hint, filters=filters)
 
     def update_content(
         self,
         *,
         title: str | None = None,
-        text_provider: Callable[[], str] | None = None,
+        text_provider: Callable[..., str] | None = None,
         hint: str | None = None,
     ) -> None:
         """Update dialog metadata when reusing an existing instance."""
@@ -132,12 +146,23 @@ class DebugTextDialog(QDialog):
         if hint is not None:
             self._hint_label.setText(hint)
 
-    def _build_ui(self, *, initial_hint: str) -> None:
+    def _build_ui(self, *, initial_hint: str, filters: Sequence[str]) -> None:
         layout = QVBoxLayout(self)
 
         self._hint_label = QLabel(initial_hint, self)
         self._hint_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         layout.addWidget(self._hint_label)
+
+        if filters:
+            filter_row = QHBoxLayout()
+            for name in filters:
+                box = QCheckBox(name, self)
+                box.setChecked(True)
+                box.toggled.connect(self.refresh_text)
+                filter_row.addWidget(box)
+                self._filters[name] = box
+            filter_row.addStretch(1)
+            layout.addLayout(filter_row)
 
         self._text_edit = QPlainTextEdit(self)
         self._text_edit.setReadOnly(True)
@@ -175,10 +200,23 @@ class DebugTextDialog(QDialog):
         copy_action.triggered.connect(self.copy_to_clipboard)
         self.addAction(copy_action)
 
+    def checked_filters(self) -> list[str]:
+        """The filters checked, in display order."""
+        return [name for name, box in self._filters.items() if box.isChecked()]
+
+    def set_checked_filters(self, names: Collection[str]) -> None:
+        """Check exactly ``names`` among the filters; refreshes once if visible, else when next shown."""
+        for name, box in self._filters.items():
+            box.blockSignals(True)
+            box.setChecked(name in names)
+            box.blockSignals(False)
+        if self.isVisible():
+            self.refresh_text()
+
     def refresh_text(self) -> None:
         try:
             QApplication.setOverrideCursor(Qt.WaitCursor)
-            text = self._text_provider()
+            text = self._text_provider(self.checked_filters()) if self._filters else self._text_provider()
         except Exception as exc:
             text = f"[debug-dialog] failed to build debug text\n\n{exc!r}"
         finally:
@@ -206,9 +244,10 @@ def _get_or_create_debug_dialog(
     *,
     parent: QWidget,
     title: str,
-    text_provider: Callable[[], str],
+    text_provider: Callable[..., str],
     text_hint: str,
     attr_name: str = "_dlc_debug_dialog",
+    filters: Sequence[str] = (),
 ) -> DebugTextDialog:
     """
     Reuse a single dialog instance attached to ``parent``.
@@ -230,6 +269,7 @@ def _get_or_create_debug_dialog(
         text_provider=text_provider,
         parent=parent,
         initial_hint=text_hint,
+        filters=filters,
     )
     setattr(parent, attr_name, dlg)
     return dlg
@@ -246,12 +286,15 @@ def show_debug_report_dialog(
     include_executable_paths: bool = True,
     log_limit: int = 300,
     dialog_attr_name: str = "_dlc_debug_dialog",
+    levels: Collection[str] | None = None,
 ) -> DebugTextDialog:
     """
     Open (or reuse) the full diagnostic report dialog.
 
     If ``recorder`` is not provided, this function tries to reuse an existing
     recorder for the given logger namespace and installs one if missing.
+
+    ``levels`` are the ``LogLevelGroup`` values whose logs are checked when the dialog opens; ``None`` for all.
     """
     if recorder is None:
         recorder = get_debug_recorder(logger_name=logger_name)
@@ -273,8 +316,9 @@ def show_debug_report_dialog(
         text_provider=provider,
         text_hint=("Diagnostic report for issue reporting. Use Refresh to update, then Copy to clipboard."),
         attr_name=dialog_attr_name,
+        filters=[group.value for group in LogLevelGroup],
     )
-    # dlg.refresh_text() # redundant
+    dlg.set_checked_filters([group.value for group in LogLevelGroup] if levels is None else levels)
     dlg.show()
     dlg.raise_()
     dlg.activateWindow()

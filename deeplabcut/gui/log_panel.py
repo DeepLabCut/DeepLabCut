@@ -13,15 +13,13 @@
 from __future__ import annotations
 
 import logging
-import re
 import threading
 from collections import deque
-from pathlib import Path
 
 from qtpy import QtCore, QtGui, QtWidgets
 from qtpy.QtCore import Qt
 
-from deeplabcut.core.debug import DLC_LOGGER_NAME, collect_debug_sections, format_debug_sections
+from deeplabcut.core.debug import DLC_LOGGER_NAME, LogLevelGroup
 from deeplabcut.gui.gui_assets import pixmap_from_resource
 
 LOG_LINE_CAP = 1000
@@ -101,32 +99,6 @@ class _BufferingLogHandler(logging.Handler):
         return taken
 
 
-def to_github_markdown(title: str, text: str, *, environment: str | None = None) -> str:
-    """Return ``text`` as a fenced block under ``title``, ready to paste into a GitHub issue.
-
-    The home directory is replaced by ``~``, for privacy.
-
-    Args:
-        title: Heading, e.g. the pane's name.
-        text: The lines, as shown.
-        environment: Markdown placed in a collapsed ``Environment`` section; omitted when ``None``.
-    """
-    home = Path.home()
-    for form in {str(home), home.as_posix()}:
-        text = text.replace(form, "~")
-    longest_run = max((len(run) for run in re.findall(r"`+", text)), default=0)
-    fence = "`" * max(3, longest_run + 1)
-    parts = [f"### {title}", f"{fence}text", text, fence]
-    if environment:
-        parts += ["", "<details><summary>Environment</summary>", "", environment, "", "</details>"]
-    return "\n".join(parts) + "\n"
-
-
-def environment_markdown() -> str:
-    """The runtime, library versions and external tools, as listed by the debug report."""
-    return format_debug_sections(collect_debug_sections(), heading="####").rstrip()
-
-
 _HEADER_RADIUS = 8
 _PILL_OVERLAP = 10
 
@@ -187,6 +159,7 @@ class LogSection(QtWidgets.QWidget):
     """
 
     expanded_toggled = QtCore.Signal(bool)
+    report_requested = QtCore.Signal(str)
 
     def __init__(
         self,
@@ -290,16 +263,11 @@ class LogSection(QtWidgets.QWidget):
     def copy(self) -> None:
         QtWidgets.QApplication.clipboard().setText(self.selected_or_all_text())
 
-    def copy_as_github_markdown(self) -> None:
-        markdown = to_github_markdown(self.title, self.selected_or_all_text(), environment=environment_markdown())
-        QtWidgets.QApplication.clipboard().setText(markdown)
-
     def _show_menu(self, position: QtCore.QPoint) -> None:
         menu = QtWidgets.QMenu(self)
-        menu.addAction("Copy", self.copy)
-        menu.addAction("Copy as GitHub Markdown", self.copy_as_github_markdown)
-        for action in menu.actions():
-            action.setEnabled(not self.text.document().isEmpty())
+        copy = menu.addAction("Copy", self.copy)
+        copy.setEnabled(not self.text.document().isEmpty())
+        menu.addAction("Open in debug report…", lambda: self.report_requested.emit(self.title))
         menu.exec(self.text.mapToGlobal(position))
 
     def _update_header(self) -> None:
@@ -319,12 +287,17 @@ class LogPanel(QtWidgets.QWidget):
     """
 
     counts_changed = QtCore.Signal(int, int)  # warnings, errors
+    report_requested = QtCore.Signal(str)  # a LogLevelGroup value, to open the debug report on
 
     def __init__(self, parent: QtWidgets.QWidget | None = None):
         super().__init__(parent)
-        self.log = LogSection("Log", logging.INFO, LOG_LINE_CAP, parent=self)
-        self.warnings = LogSection("Warnings", logging.WARNING, WARNING_LINE_CAP, accent=WARNING_COLOR, parent=self)
-        self.errors = LogSection("Errors", logging.ERROR, ERROR_LINE_CAP, accent=ERROR_COLOR, parent=self)
+        self.log = LogSection(LogLevelGroup.LOG.value, logging.INFO, LOG_LINE_CAP, parent=self)
+        self.warnings = LogSection(
+            LogLevelGroup.WARNINGS.value, logging.WARNING, WARNING_LINE_CAP, accent=WARNING_COLOR, parent=self
+        )
+        self.errors = LogSection(
+            LogLevelGroup.ERRORS.value, logging.ERROR, ERROR_LINE_CAP, accent=ERROR_COLOR, parent=self
+        )
 
         self._layout = QtWidgets.QVBoxLayout(self)
         self._layout.setContentsMargins(6, 6, 6, 6)
@@ -332,6 +305,7 @@ class LogPanel(QtWidgets.QWidget):
         for section in self.sections:
             self._layout.addWidget(section)
             section.expanded_toggled.connect(self._redistribute)
+            section.report_requested.connect(self.report_requested)
             section.installEventFilter(self)
         self._layout.addStretch()
         self._redistribute()
