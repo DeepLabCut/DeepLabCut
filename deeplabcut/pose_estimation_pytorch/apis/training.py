@@ -337,47 +337,47 @@ def train_network(
     loader.model_cfg.to_yaml(loader.model_config_path)
 
     setup_file_logging(loader.model_folder / "train.txt")
+    try:
+        logger.info("Training with configuration:")
+        config_utils.pretty_print(loader.model_cfg, print_fn=logger.info)
 
-    logger.info("Training with configuration:")
-    config_utils.pretty_print(loader.model_cfg, print_fn=logger.info)
+        # fix seed for reproducibility
+        utils.fix_seeds(loader.model_cfg["train_settings"]["seed"])
 
-    # fix seed for reproducibility
-    utils.fix_seeds(loader.model_cfg["train_settings"]["seed"])
+        # get the pose task
+        pose_task = Task(loader.model_cfg.get("method", "bu"))
+        if pose_task == Task.TOP_DOWN and loader.model_cfg["detector"]["train_settings"]["epochs"] > 0:
+            logger_config = None
+            if loader.model_cfg.get("logger"):
+                logger_config = copy.deepcopy(loader.model_cfg["logger"])
+                logger_config["run_name"] += "-detector"
 
-    # get the pose task
-    pose_task = Task(loader.model_cfg.get("method", "bu"))
-    if pose_task == Task.TOP_DOWN and loader.model_cfg["detector"]["train_settings"]["epochs"] > 0:
-        logger_config = None
-        if loader.model_cfg.get("logger"):
-            logger_config = copy.deepcopy(loader.model_cfg["logger"])
-            logger_config["run_name"] += "-detector"
+            detector_run_config = loader.model_cfg["detector"]
+            detector_run_config["device"] = loader.model_cfg["device"]
+            detector_run_config["train_settings"]["weight_init"] = loader.model_cfg["train_settings"].get("weight_init")
+            train(
+                loader=loader,
+                run_config=detector_run_config,
+                task=Task.DETECT,
+                device=device,
+                logger_config=logger_config,
+                snapshot_path=detector_path,
+                max_snapshots_to_keep=max_snapshots_to_keep,
+            )
 
-        detector_run_config = loader.model_cfg["detector"]
-        detector_run_config["device"] = loader.model_cfg["device"]
-        detector_run_config["train_settings"]["weight_init"] = loader.model_cfg["train_settings"].get("weight_init")
-        train(
-            loader=loader,
-            run_config=detector_run_config,
-            task=Task.DETECT,
-            device=device,
-            logger_config=logger_config,
-            snapshot_path=detector_path,
-            max_snapshots_to_keep=max_snapshots_to_keep,
-        )
-
-    if loader.model_cfg["train_settings"]["epochs"] > 0:
-        train(
-            loader=loader,
-            run_config=loader.model_cfg,
-            task=pose_task,
-            device=device,
-            logger_config=loader.model_cfg.get("logger"),
-            snapshot_path=snapshot_path,
-            max_snapshots_to_keep=max_snapshots_to_keep,
-            load_head_weights=load_head_weights,
-        )
-
-    destroy_file_logging()
+        if loader.model_cfg["train_settings"]["epochs"] > 0:
+            train(
+                loader=loader,
+                run_config=loader.model_cfg,
+                task=pose_task,
+                device=device,
+                logger_config=loader.model_cfg.get("logger"),
+                snapshot_path=snapshot_path,
+                max_snapshots_to_keep=max_snapshots_to_keep,
+                load_head_weights=load_head_weights,
+            )
+    finally:
+        destroy_file_logging()
 
 
 if __name__ == "__main__":

@@ -41,32 +41,49 @@ LOGGER = deeplabcut_pose_estimation_pytorch_registry.Registry(
 )
 
 
+# Handlers added by setup_file_logging and the root level it replaced, for destroy_file_logging
+_file_logging_state: tuple[list[logging.Handler], int] | None = None
+
+
 def setup_file_logging(filepath: Path) -> None:
-    """Sets up logging to a file.
+    """Sets up logging to a file, and to the console if no console handler exists yet.
+
+    Handlers already on the root logger (e.g. the application's) are kept. Call ``destroy_file_logging``
+    to remove what this added.
 
     Args:
         filepath: the path where logs should be saved
     """
-    logging.basicConfig(
-        filename=filepath,
-        filemode="a",
-        datefmt="%Y-%m-%d %H:%M:%S",
-        level=logging.INFO,
-        format="%(asctime)-15s %(message)s",
-        force=True,
-    )
-    console_logger = logging.StreamHandler()
-    console_logger.setLevel(logging.INFO)
+    global _file_logging_state
+    destroy_file_logging()
+
     root = logging.getLogger()
-    root.addHandler(console_logger)
+    file_handler = logging.FileHandler(filepath, mode="a")
+    file_handler.setFormatter(logging.Formatter("%(asctime)-15s %(message)s", datefmt="%Y-%m-%d %H:%M:%S"))
+    added: list[logging.Handler] = [file_handler]
+    if not any(type(handler) is logging.StreamHandler for handler in root.handlers):
+        console_handler = logging.StreamHandler()
+        console_handler.setLevel(logging.INFO)
+        added.append(console_handler)
+
+    for handler in added:
+        root.addHandler(handler)
+    _file_logging_state = (added, root.level)
+    root.setLevel(min(root.level, logging.INFO))
 
 
 def destroy_file_logging() -> None:
-    """Resets the logging module to log everything to the console."""
+    """Removes the handlers added by ``setup_file_logging`` and restores the root logger's level."""
+    global _file_logging_state
+    if _file_logging_state is None:
+        return
+    handlers, level = _file_logging_state
+    _file_logging_state = None
     root = logging.getLogger()
-    handlers = [h for h in root.handlers]
     for handler in handlers:
         root.removeHandler(handler)
+        handler.close()
+    root.setLevel(level)
 
 
 class BaseLogger(ABC):
