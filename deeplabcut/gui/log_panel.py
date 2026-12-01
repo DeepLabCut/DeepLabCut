@@ -232,6 +232,7 @@ class LogPanel(QtWidgets.QWidget):
 
     counts_changed = QtCore.Signal(int, int)  # warnings, errors
     report_requested = QtCore.Signal(str)  # a LogLevelGroup value, to open the debug report on
+    issue_report_requested = QtCore.Signal()  # the debug report, with every level
 
     def __init__(self, recorder: InMemoryDebugRecorder | None = None, parent: QtWidgets.QWidget | None = None):
         """
@@ -261,6 +262,15 @@ class LogPanel(QtWidgets.QWidget):
             section.installEventFilter(self)
         self._layout.addStretch()
         self._redistribute()
+
+        self.issue_report_button = QtWidgets.QPushButton("Create an issue report…", self)
+        self.issue_report_button.setToolTip("Open the debug report generator, to make a report for GitHub issues")
+        self.issue_report_button.clicked.connect(self.issue_report_requested)
+        button_row = QtWidgets.QHBoxLayout()
+        button_row.setContentsMargins(STRIP_WIDTH + 6, 0, 0, 0)
+        button_row.addWidget(self.issue_report_button)
+        button_row.addStretch()
+        self._layout.addLayout(button_row)
 
         self._timer = QtCore.QTimer(self)
         self._timer.setInterval(REFRESH_INTERVAL_MS)

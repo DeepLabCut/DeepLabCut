@@ -272,6 +272,18 @@ def test_panel_request_opens_the_debug_report_on_that_level(main_window, monkeyp
     dialog.close()
 
 
+def test_issue_report_button_opens_the_debug_report_with_every_level(main_window, monkeypatch):
+    monkeypatch.setattr("deeplabcut.core.debug.debug_logger.collect_debug_sections", lambda **kwargs: [])
+    main_window.log_panel.report_requested.emit(LogLevelGroup.ERRORS.value)  # leaves only Errors checked
+
+    main_window.log_panel.issue_report_button.click()
+
+    dialog = main_window._dlc_debug_dialog
+    assert dialog.isVisible()
+    assert dialog.checked_filters() == [group.value for group in LogLevelGroup]
+    dialog.close()
+
+
 def test_the_bell_draws_its_dot_into_the_icon(qtbot):
     bell = LogBellIcon()
     without_dot = bell.icon().pixmap(64).toImage()

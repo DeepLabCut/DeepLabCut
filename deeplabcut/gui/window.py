@@ -182,6 +182,7 @@ class MainWindow(QMainWindow):
                 parent=self, recorder=self._debug_recorder, levels=[level], **DEBUG_REPORT_OPTIONS
             )
         )
+        self.log_panel.issue_report_requested.connect(self.buildDebugLogAction.trigger)
         self._toolbar = None
         self.create_toolbar()
 
