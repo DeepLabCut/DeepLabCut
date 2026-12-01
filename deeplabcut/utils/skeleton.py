@@ -76,10 +76,11 @@ class SkeletonBuilder:
         found = False
         missing = np.empty(0, dtype=int)
         n_inspected = 0  # candidate folders looked at
-        skip_reasons = []  # one per unusable candidate folder
+        n_skipped = 0  # candidate folders that could not be used
 
         def skip(folder, reason, error=None):
-            skip_reasons.append(f"'{folder.name}': {reason}")
+            nonlocal n_skipped
+            n_skipped += 1
             logger.warning(f"Skipping '{folder.name}': {reason}.")
             if error is not None:
                 # Library messages (e.g. PyTables' HDF5 error stack) go to debug
@@ -99,7 +100,7 @@ class SkeletonBuilder:
             # A single problematic folder should not abort the whole search,
             # nor discard a usable frame already found in an earlier one
             prev_df = self.df
-            # TODO: @C-Achard 2026-12-01 Migrate annotation and image reading to dlccore I/O
+            # TODO: [CORE-MIGRATION] @C-Achard 2026-12-01 Migrate annotation and image reading to dlccore I/O
             try:
                 self.df = drop_likelihood_columns(pd.read_hdf(h5_file))
             except (ValueError, IndexError, OSError, KeyError, RuntimeError) as e:
@@ -153,14 +154,10 @@ class SkeletonBuilder:
                 found = True
                 break
         if self.df is None:
-            max_reasons = 5
-            reasons = "".join(f"\n  - {r}" for r in skip_reasons[:max_reasons])
-            if len(skip_reasons) > max_reasons:
-                reasons += f"\n  - ... and {len(skip_reasons) - max_reasons} more; see the warnings above."
             raise OSError(
                 f"No labeled data were found. {n_inspected} folder(s) were inspected in "
-                f"'{root}', {len(skip_reasons)} of which had to be skipped"
-                f"{':' + reasons if reasons else '.'}\n"
+                f"'{root}', {n_skipped} of which had to be skipped"
+                f"{'; see above warning.' if n_skipped else '.'}\n"
                 f"At least one folder needs frames labeled by scorer '{self.cfg['scorer']}'; "
                 f"label them with `deeplabcut.label_frames`."
             )
