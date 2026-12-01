@@ -9,8 +9,11 @@
 # Licensed under GNU Lesser General Public License v3.0
 #
 
+import logging
 from collections.abc import Collection, Iterable
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 
 def _filter_config_videos(
@@ -360,7 +363,7 @@ def extract_frames(
                     fps = clip.fps
                     nframes = int(np.ceil(clip.duration * 1.0 / fps))
                 if not nframes:
-                    print("Video could not be opened. Skipping...")
+                    logger.warning("Skipping %s: the video could not be opened.", video)
                     continue
 
                 indexlength = int(np.ceil(np.log10(nframes)))
@@ -425,14 +428,11 @@ def extract_frames(
                             color=cluster_color,
                         )
                 else:
-                    print(
-                        "Please implement this method yourself and send us a pull "
-                        "request! Otherwise, choose 'uniform' or 'kmeans'."
-                    )
+                    logger.error("Unknown frame selection algorithm %r; choose 'uniform' or 'kmeans'.", algo)
                     frames2pick = []
 
                 if not len(frames2pick):
-                    print("Frame selection failed...")
+                    logger.error("Frame selection failed for %s.", video)
                     return []
 
                 output_path = Path(config).parents[0] / "labeled-data" / Path(video).stem
@@ -482,7 +482,7 @@ def extract_frames(
                 "No frames were extracted. The project configuration lists no videos, or none could be opened."
             )
         elif all(has_failed):
-            print("Frame extraction failed. Video files must be corrupted.")
+            logger.error("Frame extraction failed for every video; the video files may be corrupted.")
             return has_failed
         elif any(has_failed):
             print("Although most frames were extracted, some were invalid.")

@@ -145,7 +145,7 @@ def dropduplicatesinannotatinfiles(config: str | Path):
                 DC.to_csv(folder / ("CollectedData_" + cfg["scorer"] + ".csv"))
 
         except FileNotFoundError:
-            print("Attention:", folder, "does not appear to have labeled data!")
+            logger.warning("%s does not appear to have labeled data.", folder)
 
 
 def dropannotationfileentriesduetodeletedimages(config: str | Path):
@@ -166,7 +166,7 @@ def dropannotationfileentriesduetodeletedimages(config: str | Path):
         try:
             DC = pd.read_hdf(fn)
         except FileNotFoundError:
-            print("Attention:", folder, "does not appear to have labeled data!")
+            logger.warning("%s does not appear to have labeled data.", folder)
             continue
         dropped = False
         for imagename in DC.index:
@@ -199,7 +199,7 @@ def dropimagesduetolackofannotation(config: str | Path):
         try:
             DC = pd.read_hdf(h5file)
         except FileNotFoundError:
-            print("Attention:", folder, "does not appear to have labeled data!")
+            logger.warning("%s does not appear to have labeled data.", folder)
             continue
         conversioncode.guarantee_multiindex_rows(DC)
         annotatedimages = [fn[-1] for fn in DC.index]
@@ -327,7 +327,7 @@ def check_labels(
                 color_by=color_by,
             )
         except FileNotFoundError:
-            print("Attention:", folder, "does not appear to have labeled data!")
+            logger.warning("%s does not appear to have labeled data.", folder)
 
     print("If all the labels are ok, then use the function 'create_training_dataset' to create the training dataset!")
 
