@@ -43,6 +43,8 @@ from deeplabcut.pose_estimation_pytorch.task import Task
 from deeplabcut.pose_estimation_pytorch.utils import resolve_device
 from deeplabcut.utils import auxfun_videos, auxiliaryfunctions
 
+logger = logging.getLogger(__name__)
+
 
 def superanimal_analyze_images(
     superanimal_name: str,
@@ -333,7 +335,7 @@ def analyze_images(
     )
 
     if not predictions:
-        logging.info(f"No predictions made for images {images}.")
+        logger.info(f"No predictions made for images {images}.")
         return {}
 
     if output_dir is None:
@@ -483,13 +485,13 @@ def analyze_image_folder(
 
     image_paths = parse_images_and_image_folders(images, image_suffixes)
     if not image_paths:
-        logging.info(f"No images found searching {images} for extensions {image_suffixes}. Skipping analysis.")
+        logger.info(f"No images found searching {images} for extensions {image_suffixes}. Skipping analysis.")
         return {}
     pose_inputs = image_paths
 
     detector_runner = None
     if detector_path is not None:
-        logging.info(f"Running object detection with {detector_path}")
+        logger.info(f"Running object detection with {detector_path}")
         detector_runner = get_detector_inference_runner(
             model_config=model_cfg,
             snapshot_path=detector_path,
@@ -500,7 +502,7 @@ def analyze_image_folder(
         model_name = filtered_detector_config["torchvision_detector_name"]
         category_id = filtered_detector_config["category_id"]
 
-        logging.info(
+        logger.info(
             f"Running object detection with filtered torchvision detector '{model_name}', category_id={category_id}"
         )
         detector_runner = get_filtered_coco_detector_inference_runner(
@@ -518,7 +520,7 @@ def analyze_image_folder(
         bbox_predictions = detector_runner.inference(images=detector_image_paths)
         pose_inputs = list(zip(image_paths, bbox_predictions, strict=False))
 
-    logging.info(f"Running pose estimation with {snapshot_path}")
+    logger.info(f"Running pose estimation with {snapshot_path}")
 
     if progress_bar:
         pose_inputs = tqdm(pose_inputs)
