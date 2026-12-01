@@ -263,7 +263,7 @@ class CreateTrainingDataset(DefaultTab):
                         detector_type,
                     )
                 except ValueError as err:
-                    print(f"The training dataset could not be created: {err}.")
+                    self.root.logger.error(f"The training dataset could not be created: {err}.")
                     return
 
                 if self.data_split_selection.selected:
