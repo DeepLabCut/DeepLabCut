@@ -118,14 +118,16 @@ def compute_oks(
     if total_gt == 0:
         # No GT contains at least 2 valid keypoints, so mAP/mAR are undefined
         warnings.warn(
-            "Could not compute mAP/mAR: OKS requires at least 2 visible keypoints per individual"
-            ", and no GT individual in this dataset meets this requirement.\n"
+            "Could not compute mAP/mAR: OKS needs ground truth individuals with at least "
+            "2 visible keypoints spanning a non-zero area, and none meet this requirement.\n"
             "This can happen for:\n"
             "- Projects with a single bodypart\n"
             "- When a single bodypart is visible in the ground truth\n"
-            "mAP and mAR will be reported as NaN rather than 0. "
-            "If `test.mAP` is the key metric used to select the "
-            "best snapshot, none will be saved (regular snapshots are unaffected).",
+            "- Ground truth where visible keypoints are collinear or coincident "
+            "(setting `oks_bbox_margin` > 0 makes these scorable)\n"
+            "mAP and mAR will be reported as NaN rather than 0. If an OKS-based metric "
+            "(e.g. `test.mAP` or `test.mAR`) is the key metric used to select the best "
+            "snapshot, none will be saved (regular snapshots are unaffected).",
             stacklevel=2,
         )
         return {"mAP": float("nan"), "mAR": float("nan")}
