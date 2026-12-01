@@ -12,7 +12,9 @@
 
 import pickle
 import shelve
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -104,7 +106,7 @@ def frame_key(index: int, width: int) -> str:
     return "frame" + str(index).zfill(width)
 
 
-def read_frame_key_width(data) -> int:
+def read_frame_key_width(data: Mapping[str, Any] | ShelfReader) -> int:
     """Returns the zero-fill width of the frame keys of a full-data dict or shelf.
 
     Readers must use this instead of recomputing the width from a frame count, as the
