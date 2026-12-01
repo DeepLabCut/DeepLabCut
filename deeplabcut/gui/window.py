@@ -160,7 +160,8 @@ class MainWindow(QMainWindow):
         self.window_set()
         self.default_set()
 
-        names = ["new_project.png", "open.png", "help.png"]
+        # launch_dlc starts in the dark theme: white icons, as darkmode() sets them
+        names = ["new_project2.png", "open2.png", "help2.png"]
         self.create_actions(names)
         self.create_menu_bar()
         self.load_settings()
