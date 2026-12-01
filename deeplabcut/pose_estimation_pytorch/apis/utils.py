@@ -196,9 +196,10 @@ def get_model_snapshots(
         all_snapshots = snapshot_manager.snapshots()
         snapshots = [s for s in all_snapshots if s.path.stem in snapshot_filter]
         if len(snapshots) != len(snapshot_filter):
-            print("Warning: could not find all `snapshots_to_evaluate`.")
-            print(f"  Requested snapshots: {snapshot_filter}")
-            print(f"  Found snapshots: {[s.path.stem for s in all_snapshots]}")
+            logger.warning(
+                f"Could not find all `snapshots_to_evaluate`. Requested: {snapshot_filter}; "
+                f"found: {[s.path.stem for s in all_snapshots]}."
+            )
             print(f"  Snapshots returned: {[s.path.stem for s in snapshots]}")
         return snapshots
 
