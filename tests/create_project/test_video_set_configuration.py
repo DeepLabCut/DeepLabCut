@@ -20,6 +20,8 @@ import pytest
 import deeplabcut.create_project.new as new_module
 from deeplabcut.utils.auxfun_videos import VideoReader
 
+logger = logging.getLogger(__name__)
+
 
 @pytest.fixture
 def project_directory(tmpdir_factory) -> Path:
@@ -200,9 +202,9 @@ def test_valid_video_included_in_config(
     from deeplabcut.utils import auxiliaryfunctions
 
     cfg = auxiliaryfunctions.read_config(config_path)
-    logging.debug(f"Config content: {cfg}")
-    logging.debug(f"Video sets in config: {cfg.get('video_sets', {})}")
-    logging.debug(f"Video sets keys: {list(cfg.get('video_sets', {}).keys())}")
+    logger.debug(f"Config content: {cfg}")
+    logger.debug(f"Video sets in config: {cfg.get('video_sets', {})}")
+    logger.debug(f"Video sets keys: {list(cfg.get('video_sets', {}).keys())}")
 
     assert "video_sets" in cfg
     assert len(cfg["video_sets"]) > 0
