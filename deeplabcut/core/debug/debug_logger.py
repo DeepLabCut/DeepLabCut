@@ -178,7 +178,6 @@ class InMemoryDebugRecorder(logging.Handler):
             with self._lock:
                 for records in self._groups.values():
                     records.clear()
-                self._totals = dict.fromkeys(LogLevelGroup, 0)
                 self._dropped = 0
         except Exception:
             pass
@@ -187,8 +186,8 @@ class InMemoryDebugRecorder(logging.Handler):
         """Per group, the records ever recorded, and those kept that came after the first ``seen[group]``.
 
         For readers that follow the recorder, e.g. a log viewer: pass the totals of the previous call. When more
-        records came than are kept, only the kept ones are returned; the total still counts them all. After
-        ``clear()``, totals restart from zero and every kept record is new.
+        records came than are kept, only the kept ones are returned; the total still counts them all. Totals
+        keep counting through ``clear()``, so a reader's previous totals stay valid.
 
         Args:
             seen: Per group, the total the reader has seen; missing groups count as zero.
@@ -198,8 +197,6 @@ class InMemoryDebugRecorder(logging.Handler):
             for group, records in self._groups.items():
                 total = self._totals[group]
                 new = total - seen.get(group, 0)
-                if new < 0:  # cleared since
-                    new = total
                 kept = list(records)[-new:] if new else []
                 result[group] = (total, [record for _, record in kept])
         return result

@@ -615,7 +615,9 @@ def test_new_since_counts_every_record_and_returns_only_those_kept(logger_name: 
     assert new[LogLevelGroup.WARNINGS] == (1, [])
 
 
-def test_new_since_restarts_after_clear(logger_name: str, clean_logger):
+@pytest.mark.parametrize("after", [1, 3, 4], ids=["fewer", "as-many", "more"])
+def test_new_since_returns_every_record_logged_after_clear(logger_name: str, clean_logger, after: int):
+    """A reader's totals from before clear() stay valid, however many records arrive after it."""
     logger = clean_logger
     recorder = install_debug_recorder(logger_name=logger_name, capacity=5, handler_level=logging.DEBUG)
     for i in range(3):
@@ -623,8 +625,9 @@ def test_new_since_restarts_after_clear(logger_name: str, clean_logger):
     seen = {group: total for group, (total, _) in recorder.new_since({}).items()}
 
     recorder.clear()
-    logger.info("after")
+    for i in range(after):
+        logger.info("after %d", i)
 
     total, records = recorder.new_since(seen)[LogLevelGroup.LOG]
-    assert total == 1
-    assert [r.message for r in records] == ["after"]
+    assert total == 3 + after
+    assert [r.message for r in records] == [f"after {i}" for i in range(after)]
