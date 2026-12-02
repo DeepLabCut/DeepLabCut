@@ -112,6 +112,24 @@ def test_the_issue_button_is_hidden_without_a_url(qtbot):
     assert dialog._issue_btn.isHidden()
 
 
+def test_update_content_hides_the_issue_button_only_when_told_to(qtbot):
+    dialog = DebugTextDialog(title="t", text_provider=lambda: "", issue_url_provider=lambda: "https://x/new")
+    qtbot.addWidget(dialog)
+
+    dialog.update_content(title="kept")
+    assert not dialog._issue_btn.isHidden()
+
+    dialog.update_content(issue_url_provider=None)
+    assert dialog._issue_btn.isHidden()
+
+
+def test_the_issue_report_provider_still_works_without_levels():
+    """``make_issue_report_provider`` is public; its provider took no argument before level filters."""
+    provider = debug_dialog.make_issue_report_provider(recorder=None)
+
+    assert provider() == provider(levels=None)
+
+
 def test_main_window_reports_its_engine_and_no_mode_without_a_project(main_window):
     query = parse_qs(urlsplit(main_window._bug_report_url()).query)
 
