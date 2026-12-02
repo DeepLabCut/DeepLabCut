@@ -307,8 +307,8 @@ def _generic2madlc(
         else:
             try:
                 dest.symlink_to(file_name)
-            except Exception:
-                pass
+            except Exception as err:
+                logger.warning(f"Could not create a symlink from {file_name} to {dest}: {err}")
 
         relative_dest = str(Path("labeled-data") / dataset_name / dest_image_name)
 
@@ -516,8 +516,8 @@ def _generic2sdlc(
         else:
             try:
                 dest.symlink_to(file_name)
-            except Exception:
-                pass
+            except Exception as err:
+                logger.warning(f"Could not create a symlink from {file_name} to {dest}: {err}")
 
         if dataset_name == "AwA-Pose":
             count += 1

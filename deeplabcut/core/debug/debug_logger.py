@@ -18,7 +18,7 @@ import threading
 import traceback
 from collections import deque
 from collections.abc import Iterable
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import datetime
 from importlib import metadata
@@ -130,18 +130,13 @@ class InMemoryDebugRecorder(logging.Handler):
 
         except Exception:
             # Fail open: never let diagnostics interfere with runtime behavior.
-            try:
+            with suppress(Exception):
                 self._dropped += 1
-            except Exception:
-                pass
 
     def clear(self) -> None:
-        try:
-            with self._lock:
-                self._records.clear()
-                self._dropped = 0
-        except Exception:
-            pass
+        with suppress(Exception), self._lock:
+            self._records.clear()
+            self._dropped = 0
 
     def snapshot(self) -> list[RecordedLog]:
         try:
