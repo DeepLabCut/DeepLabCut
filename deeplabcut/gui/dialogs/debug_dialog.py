@@ -97,8 +97,8 @@ def make_issue_report_provider(
     include_module_paths: bool = False,
     include_executable_paths: bool = True,
     log_limit: int = 300,
-) -> Callable[[Collection[str]], str]:
-    """Return a callable that builds a full DLC debug report with the logs of the level groups it is given.
+) -> Callable[..., str]:
+    """Return a callable that builds a full DLC debug report, with the logs of the level groups it is given or all.
 
     ``libraries`` and ``executables`` are normalized to tuples so the returned
     provider can be called repeatedly even if the caller passed a generator or
@@ -107,7 +107,7 @@ def make_issue_report_provider(
     libraries_snapshot = None if libraries is None else tuple(libraries)
     executables_snapshot = None if executables is None else tuple(executables)
 
-    def _provider(levels: Collection[str]) -> str:
+    def _provider(levels: Collection[str] | None = None) -> str:
         return build_debug_report(
             recorder=recorder,
             libraries=libraries_snapshot,
@@ -119,6 +119,9 @@ def make_issue_report_provider(
         )
 
     return _provider
+
+
+_UNCHANGED = object()
 
 
 class DebugTextDialog(QDialog):
@@ -176,16 +179,19 @@ class DebugTextDialog(QDialog):
         title: str | None = None,
         text_provider: Callable[..., str] | None = None,
         hint: str | None = None,
-        issue_url_provider: Callable[[], str] | None = None,
+        issue_url_provider: Callable[[], str] | None | object = _UNCHANGED,
     ) -> None:
-        """Update dialog metadata when reusing an existing instance."""
+        """Update dialog metadata when reusing an existing instance.
+
+        Arguments left out keep their value; ``issue_url_provider=None`` hides "Open a GitHub issue".
+        """
         if title is not None:
             self.setWindowTitle(title)
         if text_provider is not None:
             self._text_provider = text_provider
         if hint is not None:
             self._hint_label.setText(hint)
-        if issue_url_provider is not None:
+        if issue_url_provider is not _UNCHANGED:
             self._issue_url_provider = issue_url_provider
         self._issue_btn.setVisible(self._issue_url_provider is not None)
 
