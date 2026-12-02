@@ -38,6 +38,8 @@ from deeplabcut.core.trackingutils import (
 from deeplabcut.utils import auxfun_multianimal, auxiliaryfunctions
 from deeplabcut.utils.auxfun_videos import VideoWriter, collect_video_paths
 
+logger = logging.getLogger(__name__)
+
 
 class EmptyTrackletsError(ValueError):
     """Raised when there are no tracklets long enough to stitch."""
@@ -1077,7 +1079,7 @@ def stitch_tracklets(
     """
     vids = collect_video_paths(videos, extensions=video_extensions)
     if not vids:
-        print("No video(s) found. Please check your path!")
+        logger.warning("No video(s) found. Please check your path!")
         return []
 
     cfg = auxiliaryfunctions.read_config(config_path)
@@ -1194,10 +1196,8 @@ def stitch_tracklets(
                 )
             written_videos.append(video)
         except FileNotFoundError as e:
-            logging.warning(
-                f"{e}\nSkipping {video}: no tracklets file found. Run `convert_detections2tracklets` first."
-            )
+            logger.warning(f"{e}\nSkipping {video}: no tracklets file found. Run `convert_detections2tracklets` first.")
         except EmptyTrackletsError as e:
-            logging.warning(f"Skipping {video}: {e}")
+            logger.warning(f"Skipping {video}: {e}")
 
     return written_videos
