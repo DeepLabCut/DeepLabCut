@@ -8,6 +8,7 @@
 #
 # Licensed under GNU Lesser General Public License v3.0
 #
+import logging
 from pathlib import Path
 
 import numpy as np
@@ -23,6 +24,8 @@ from deeplabcut.modelzoo.generalized_data_converter.datasets.utils import (
     read_image_shape_fast,
 )
 from deeplabcut.utils import auxfun_multianimal, auxiliaryfunctions, conversioncode
+
+logger = logging.getLogger(__name__)
 
 
 def merge_annotateddatasets(cfg):
@@ -43,26 +46,24 @@ def merge_annotateddatasets(cfg):
             data = pd.read_hdf(file_path)
             conversioncode.guarantee_multiindex_rows(data)
             if data.columns.levels[0][0] != cfg["scorer"]:
-                print(
-                    f"{file_path} labeled by a different scorer. "
-                    "This data will not be utilized in training dataset creation. "
-                    "If you need to merge datasets across scorers, see "
-                    "https://github.com/DeepLabCut/DeepLabCut/wiki/"
-                    "Using-labeled-data-in-DeepLabCut-that-was-annotated-elsewhere-(or-merge-across-labelers)"
+                logger.warning(
+                    f"{file_path} was labeled by a different scorer and is not used to create the training dataset. "
+                    "To merge datasets across scorers, see "
+                    "https://deeplabcut.github.io/DeepLabCut/docs/recipes/OtherData.html"
                 )
                 continue
             AnnotationData.append(data)
         except FileNotFoundError:
-            print(file_path, " not found (perhaps not annotated).")
+            logger.warning(f"{file_path} not found (perhaps not annotated).")
 
     if not len(AnnotationData):
-        print(
-            "Annotation data was not found by splitting video paths (from config['video_sets'])."
-            " An alternative route is taken..."
+        logger.info(
+            "Annotation data was not found by splitting video paths (from config['video_sets']). "
+            "An alternative route is taken..."
         )
         AnnotationData = conversioncode.merge_windowsannotationdataONlinuxsystem(cfg)
         if not len(AnnotationData):
-            print("No data was found!")
+            logger.error("No labeled data was found.")
             return
 
     AnnotationData = pd.concat(AnnotationData).sort_index()
