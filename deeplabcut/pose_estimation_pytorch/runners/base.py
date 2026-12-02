@@ -150,7 +150,7 @@ def attempt_snapshot_load(
             weights_only = get_load_weights_only()
 
         snapshot = torch.load(path, map_location=device, weights_only=weights_only)
-    except pickle.UnpicklingError as err:
+    except pickle.UnpicklingError:
         logger.error(
             f"\nFailed to load the snapshot: {path}.\n\n"
             "If you trust the snapshot that you're trying to load, you can try\n"
@@ -179,7 +179,7 @@ def attempt_snapshot_load(
             "If you set this value to `False`, make sure you only load snapshots that\n"
             "you trust.\n\n"
         )
-        raise err
+        raise
 
     return snapshot
 
