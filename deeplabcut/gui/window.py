@@ -107,7 +107,7 @@ class MainWindow(QMainWindow):
     engine_change = QtCore.Signal(Engine)
     shuffle_change = QtCore.Signal(int)
     shuffle_created = QtCore.Signal(int)
-    theme_changed = QtCore.Signal(Theme)
+    theme_changed = QtCore.Signal(object)  # Theme
 
     def __init__(self, app):
         super().__init__()
