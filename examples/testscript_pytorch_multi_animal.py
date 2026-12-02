@@ -102,7 +102,7 @@ def main(
                 log_step(f"FAILED TO RUN {net_type}")
                 log_step(str(err))
                 log_step("Continuing to next model")
-                raise err
+                raise
 
     finally:
         if delete_after_test_run:
