@@ -18,9 +18,12 @@ https://github.com/DeepLabCut/DeepLabCut/blob/master/AUTHORS
 Licensed under GNU Lesser General Public License v3.0
 """
 
+import logging
 from pathlib import Path
 
 from deeplabcut.utils import auxiliaryfunctions
+
+logger = logging.getLogger(__name__)
 
 # This dictionary maps the model types to the file locations where the models exist.
 MODEL_BASE_PATH = Path("pose_estimation_tensorflow") / "models" / "pretrained"
@@ -97,8 +100,7 @@ def download_weights(modeltype, model_path):
         with tarfile.open(fileobj=BytesIO(response.read()), mode="r:gz") as tar:
             tar.extractall(path=target_dir)
     except KeyError:
-        print("Model does not exist: ", modeltype)
-        print("Pick one of the following: ", neturls.keys())
+        logger.error(f"Model {modeltype!r} does not exist; pick one of: {', '.join(neturls)}.")
 
 
 def download_model(modelname, target_dir):
@@ -141,8 +143,7 @@ def download_model(modelname, target_dir):
         models = [
             fn for fn in neturls.keys() if "resnet_" not in fn and "efficientnet" not in fn and "mobilenet_" not in fn
         ]
-        print("Model does not exist: ", modelname)
-        print("Pick one of the following: ", models)
+        logger.error(f"Model {modelname!r} does not exist; pick one of: {', '.join(models)}.")
 
 
 def set_visible_devices(gputouse: int):
