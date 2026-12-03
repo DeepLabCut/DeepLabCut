@@ -47,6 +47,7 @@ from tqdm import trange
 
 from deeplabcut.core.deprecation import renamed_parameter
 from deeplabcut.core.engine import Engine
+from deeplabcut.core.frame_keys import frame_index
 from deeplabcut.pose_estimation_pytorch.config import PoseConfig
 from deeplabcut.utils import auxfun_multianimal, auxiliaryfunctions, visualization
 from deeplabcut.utils.auxfun_videos import VideoWriter, collect_video_paths
@@ -806,11 +807,12 @@ def proc_video(
             # The full data file is not created for single-animal TensorFlow models
             try:
                 full_data = auxiliaryfunctions.load_video_full_data(destfolder, vname, DLCscorer)
-                frames_dict = {
-                    int(key.replace("frame", "")): value
-                    for key, value in full_data.items()
-                    if key.startswith("frame") and key[5:].isdigit()
-                }
+                frames_dict = {}
+                for key, value in full_data.items():
+                    try:
+                        frames_dict[frame_index(key)] = value
+                    except ValueError:  # e.g. the "metadata" entry
+                        continue
                 bboxes_list = None
                 if "bboxes" in frames_dict.get(min(frames_dict.keys()), {}):
                     bboxes_list = [frames_dict[key] for key in sorted(frames_dict.keys())]
@@ -1123,8 +1125,6 @@ def create_video_with_all_detections(
                 - snapshot_index
                 - detector_snapshot_index
     """
-    import re
-
     from deeplabcut.core.inferenceutils import Assembler
 
     # TODO @deruyter92 2026-09-01: This should be refactored to ProjectConfig.from_any()
@@ -1186,7 +1186,7 @@ def create_video_with_all_detections(
                         bpts.append(bptindex)
                 numjoints = len(bpts)
             frame_names = list(data)
-            frames = [int(re.findall(r"\d+", name)[0]) for name in frame_names]
+            frames = [frame_index(name) for name in frame_names]
             colorclass = plt.cm.ScalarMappable(cmap=cfg["colormap"])
             C = colorclass.to_rgba(np.linspace(0, 1, numjoints))
             colors = (C[:, :3] * 255).astype(np.uint8)

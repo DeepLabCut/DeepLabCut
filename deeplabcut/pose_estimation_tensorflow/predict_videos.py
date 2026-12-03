@@ -17,7 +17,6 @@
 import argparse
 import os
 import pickle
-import re
 import shelve
 import time
 import warnings
@@ -34,6 +33,7 @@ from tqdm import tqdm
 
 from deeplabcut.core import inferenceutils, trackingutils
 from deeplabcut.core.deprecation import renamed_parameter
+from deeplabcut.core.frame_keys import frame_index
 from deeplabcut.pose_estimation_tensorflow.config import load_config
 from deeplabcut.pose_estimation_tensorflow.core import predict
 from deeplabcut.pose_estimation_tensorflow.core.openvino.session import (
@@ -1665,7 +1665,7 @@ def convert_detections2tracklets(
                         single_detection = assembly_builder.unique.get(index)
                         if single_detection is None:
                             continue
-                        imindex = int(re.findall(r"\d+", imname)[0])
+                        imindex = frame_index(imname)
                         _single[imindex] = single_detection
                     tracklets["single"].update(_single)
 

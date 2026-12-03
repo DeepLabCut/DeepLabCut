@@ -10,7 +10,6 @@
 #
 import logging
 import pickle
-import re
 import shelve
 import warnings
 from collections import defaultdict
@@ -31,6 +30,7 @@ from tqdm import trange
 
 import deeplabcut
 from deeplabcut.core.deprecation import renamed_parameter
+from deeplabcut.core.frame_keys import frame_index, read_frame_key_width
 from deeplabcut.core.trackingutils import (
     TRACK_METHODS,
     calc_iou,
@@ -520,10 +520,9 @@ class TrackletStitcher:
         header = dict_of_dict.pop("header", None)
         single = None
         for k, dict_ in dict_of_dict.items():
-            try:
-                inds, data = zip(*[(cls.get_frame_ind(k), v) for k, v in dict_.items()], strict=False)
-            except ValueError:
+            if not dict_:
                 continue
+            inds, data = zip(*[(cls.get_frame_ind(k), v) for k, v in dict_.items()], strict=False)
             inds = np.asarray(inds)
             data = np.asarray(data)
             try:
@@ -544,7 +543,7 @@ class TrackletStitcher:
     @staticmethod
     def get_frame_ind(s):
         if isinstance(s, str):
-            return int(re.findall(r"\d+", s)[0])
+            return frame_index(s)
         return s
 
     @staticmethod
@@ -1109,7 +1108,6 @@ def stitch_tracklets(
     )
 
     if transformer_checkpoint:
-        from deeplabcut.pose_estimation_pytorch.runners.shelving import read_frame_key_width
         from deeplabcut.pose_tracking_pytorch import inference
 
         dlctrans = inference.DLCTrans(checkpoint=transformer_checkpoint)
