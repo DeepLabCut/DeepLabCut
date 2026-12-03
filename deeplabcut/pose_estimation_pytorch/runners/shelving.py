@@ -12,11 +12,12 @@
 
 import pickle
 import shelve
-from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
 
 import numpy as np
+
+# Re-exported for backwards compatibility; the helpers live in `deeplabcut.core.frame_keys`
+from deeplabcut.core.frame_keys import frame_key, frame_key_width, read_frame_key_width  # noqa: F401
 
 
 class ShelfManager:
@@ -73,67 +74,6 @@ class ShelfReader(ShelfManager):
             raise ValueError("You must call open() before reading data!")
 
         return self._db[item]
-
-
-def frame_key_width(num_frames: int | None, default: int = 5) -> int:
-    """Returns the zero-fill width for frame keys in a full-data dict.
-
-    Args:
-        num_frames: The number of frames in the video, if known.
-        default: The width to use when the number of frames is unknown.
-
-    Returns:
-        The number of leading zeros to pad frame indices with.
-    """
-    if num_frames is None:
-        return default
-    if num_frames <= 1:
-        return 1
-    return int(np.ceil(np.log10(num_frames)))
-
-
-def frame_key(index: int, width: int) -> str:
-    """Returns the key under which the data for a frame is stored.
-
-    Args:
-        index: The index of the frame.
-        width: The zero-fill width of the keys, as stored under the `key_str_width`
-            metadata entry (see `frame_key_width`).
-
-    Returns:
-        The frame key, e.g. `frame_key(7, 3) == "frame007"`.
-    """
-    return "frame" + str(index).zfill(width)
-
-
-def read_frame_key_width(data: Mapping[str, Any] | ShelfReader) -> int:
-    """Returns the zero-fill width of the frame keys of a full-data dict or shelf.
-
-    Readers must use this instead of recomputing the width from a frame count, as the
-    count used by the writer (from the video metadata) can differ from the number of
-    frames that were stored.
-
-    Args:
-        data: A full-data dict, or an open shelf. It may have a `metadata` entry.
-
-    Returns:
-        The `key_str_width` stored in the metadata. For data written without it (e.g.
-        feature shelves written by the TensorFlow engine, which have no `metadata`
-        entry), the width is inferred from the stored frame keys. As `zfill` never
-        truncates, the shortest frame key gives the width.
-    """
-    try:
-        metadata = data["metadata"]
-    except KeyError:
-        metadata = {}
-    width = metadata.get("key_str_width")
-    if width is not None:
-        return width
-
-    key_lengths = [len(key) for key in data.keys() if key.startswith("frame")]
-    if key_lengths:
-        return min(key_lengths) - len("frame")
-    return frame_key_width(0)
 
 
 class ShelfWriter(ShelfManager):

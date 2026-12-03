@@ -13,7 +13,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-from deeplabcut.pose_estimation_pytorch.runners.shelving import frame_key
+from deeplabcut.core.frame_keys import frame_key
 from deeplabcut.pose_tracking_pytorch.config import cfg
 from deeplabcut.pose_tracking_pytorch.model import build_dlc_transformer
 from deeplabcut.pose_tracking_pytorch.model.backbones import dlc_base_kpt_TransReID
