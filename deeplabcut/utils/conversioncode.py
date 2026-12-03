@@ -16,6 +16,7 @@ import pandas as pd
 
 from deeplabcut.utils import auxiliaryfunctions
 from deeplabcut.utils.auxfun_videos import collect_video_paths
+from deeplabcut.utils.labeled_data import read_labeled_data_h5, write_labeled_data
 
 SUPPORTED_FILETYPES = "csv", "nwb"
 
@@ -75,10 +76,7 @@ def convertcsv2h5(config: str | Path, userfeedback=True, scorer=None):
                     index_col = 0
                 data = pd.read_csv(fn, index_col=index_col, header=header)
                 data.columns = data.columns.set_levels([scorer], level="scorer")
-                guarantee_multiindex_rows(data)
-                h5_path = fn.with_suffix(".h5")
-                data.to_hdf(h5_path, key="df_with_missing", mode="w")
-                data.to_csv(fn)
+                write_labeled_data(data, fn.with_suffix(".h5"), fn)
         except FileNotFoundError:
             print("Attention:", folder, "does not appear to have labeled data!")
 
@@ -216,8 +214,7 @@ def merge_windowsannotationdataONlinuxsystem(cfg):
     for folder in annotationfolders:
         filename = str(Path(folder) / ("CollectedData_" + cfg["scorer"] + ".h5"))
         try:
-            data = pd.read_hdf(filename)
-            guarantee_multiindex_rows(data)
+            data = read_labeled_data_h5(filename)
             AnnotationData.append(data)
         except FileNotFoundError:
             print(filename, " not found (perhaps not annotated)")

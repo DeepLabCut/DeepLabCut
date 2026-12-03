@@ -33,6 +33,7 @@ from deeplabcut.utils import (
     conversioncode,
 )
 from deeplabcut.utils.auxfun_videos import VideoReader
+from deeplabcut.utils.labeled_data import read_labeled_data_h5, write_labeled_data
 
 
 def comparevideolistsanddatafolders(config: str | Path):
@@ -134,13 +135,12 @@ def dropduplicatesinannotatinfiles(config: str | Path):
     for folder in folders:
         try:
             fn = folder / ("CollectedData_" + cfg["scorer"] + ".h5")
-            DC = pd.read_hdf(fn)
+            DC = read_labeled_data_h5(fn)
             numimages = len(DC.index)
             DC = DC[~DC.index.duplicated(keep="first")]
             if len(DC.index) < numimages:
                 print("Dropped", numimages - len(DC.index))
-                DC.to_hdf(fn, key="df_with_missing", mode="w")
-                DC.to_csv(folder / ("CollectedData_" + cfg["scorer"] + ".csv"))
+                write_labeled_data(DC, fn, folder / ("CollectedData_" + cfg["scorer"] + ".csv"))
 
         except FileNotFoundError:
             print("Attention:", folder, "does not appear to have labeled data!")
@@ -162,7 +162,7 @@ def dropannotationfileentriesduetodeletedimages(config: str | Path):
     for folder in folders:
         fn = folder / ("CollectedData_" + cfg["scorer"] + ".h5")
         try:
-            DC = pd.read_hdf(fn)
+            DC = read_labeled_data_h5(fn)
         except FileNotFoundError:
             print("Attention:", folder, "does not appear to have labeled data!")
             continue
@@ -175,8 +175,7 @@ def dropannotationfileentriesduetodeletedimages(config: str | Path):
                 DC = DC.drop(imagename)
                 dropped = True
         if dropped:
-            DC.to_hdf(fn, key="df_with_missing", mode="w")
-            DC.to_csv(folder / ("CollectedData_" + cfg["scorer"] + ".csv"))
+            write_labeled_data(DC, fn, folder / ("CollectedData_" + cfg["scorer"] + ".csv"))
 
 
 def dropimagesduetolackofannotation(config: str | Path):
@@ -195,11 +194,10 @@ def dropimagesduetolackofannotation(config: str | Path):
     for folder in folders:
         h5file = folder / ("CollectedData_" + cfg["scorer"] + ".h5")
         try:
-            DC = pd.read_hdf(h5file)
+            DC = read_labeled_data_h5(h5file)
         except FileNotFoundError:
             print("Attention:", folder, "does not appear to have labeled data!")
             continue
-        conversioncode.guarantee_multiindex_rows(DC)
         annotatedimages = [fn[-1] for fn in DC.index]
         imagelist = [f.name for f in folder.iterdir() if ".png" in f.name]
         print("Annotated images: ", len(annotatedimages), " In folder:", len(imagelist))
@@ -240,7 +238,7 @@ def dropunlabeledframes(config: str | Path):
     for folder in folders:
         h5file = folder / ("CollectedData_" + cfg["scorer"] + ".h5")
         try:
-            DC = pd.read_hdf(h5file)
+            DC = read_labeled_data_h5(h5file)
         except FileNotFoundError:
             print("Skipping ", folder, "...")
             continue
@@ -249,8 +247,7 @@ def dropunlabeledframes(config: str | Path):
         after_len = len(DC.index)
         dropped = before_len - after_len
         if dropped:
-            DC.to_hdf(h5file, key="df_with_missing", mode="w")
-            DC.to_csv(folder / ("CollectedData_" + cfg["scorer"] + ".csv"))
+            write_labeled_data(DC, h5file, folder / ("CollectedData_" + cfg["scorer"] + ".csv"))
 
             print("Dropped ", dropped, "entries in ", folder)
 
@@ -307,8 +304,7 @@ def check_labels(
     print("Creating images with labels by {}.".format(cfg["scorer"]))
     for folder in folders:
         try:
-            DataCombined = pd.read_hdf(folder / ("CollectedData_" + cfg["scorer"] + ".h5"))
-            conversioncode.guarantee_multiindex_rows(DataCombined)
+            DataCombined = read_labeled_data_h5(folder / ("CollectedData_" + cfg["scorer"] + ".h5"))
             if cfg.get("multianimalproject", False):
                 color_by = "individual" if visualizeindividuals else "bodypart"
             else:  # for single animal projects
@@ -492,8 +488,7 @@ def merge_annotateddatasets(cfg, trainingsetfolder_full):
     for filename in video_filenames:
         file_path = data_path / filename / f"CollectedData_{cfg['scorer']}.h5"
         try:
-            data = pd.read_hdf(file_path)
-            conversioncode.guarantee_multiindex_rows(data)
+            data = read_labeled_data_h5(file_path)
             if data.columns.levels[0][0] != cfg["scorer"]:
                 print(
                     f"{file_path} labeled by a different scorer. "
@@ -542,9 +537,7 @@ def merge_annotateddatasets(cfg, trainingsetfolder_full):
         )
 
     filename = trainingsetfolder_full / f"CollectedData_{cfg['scorer']}"
-    AnnotationData.to_hdf(str(filename) + ".h5", key="df_with_missing", mode="w")
-    AnnotationData.to_csv(str(filename) + ".csv")  # human readable.
-    return AnnotationData
+    return write_labeled_data(AnnotationData, str(filename) + ".h5", str(filename) + ".csv")  # CSV: human readable
 
 
 def SplitTrials(
