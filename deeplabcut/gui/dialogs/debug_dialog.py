@@ -255,7 +255,7 @@ def show_debug_report_dialog(
     if recorder is None:
         recorder = get_debug_recorder(logger_name=logger_name)
         if recorder is None:
-            recorder = install_debug_recorder(logger_name=logger_name)
+            recorder = install_debug_recorder(logger_name=logger_name, extra_logger_names=("dlccore",))
 
     provider = make_issue_report_provider(
         recorder=recorder,

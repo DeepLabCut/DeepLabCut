@@ -151,7 +151,11 @@ class MainWindow(QMainWindow):
 
         # Debug recorder
         self._debug_recorder = install_debug_recorder(
-            logger_name="deeplabcut", handler_level=logging.INFO, ensure_logger_level=logging.INFO
+            logger_name="deeplabcut",
+            handler_level=logging.INFO,
+            ensure_logger_level=logging.INFO,
+            # Config loading, validation and migrations log from dlccore
+            extra_logger_names=("dlccore",),
         )
 
         self.default_set()
