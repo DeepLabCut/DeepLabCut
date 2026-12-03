@@ -1465,7 +1465,7 @@ knowledge-index = [
 [package.metadata]
 requires-dist = [
     { name = "albumentations", specifier = "<=1.4.3" },
-    { name = "dlccore", specifier = ">=0.0.1,<0.1" },
+    { name = "dlccore", specifier = "==0.0.1" },
     { name = "dlclibrary", specifier = ">=0.0.12" },
     { name = "einops" },
     { name = "filelock", specifier = ">=3.12,<4.2" },
