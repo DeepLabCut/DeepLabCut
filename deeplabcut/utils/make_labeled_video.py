@@ -47,7 +47,7 @@ from tqdm import trange
 
 from deeplabcut.core.deprecation import renamed_parameter
 from deeplabcut.core.engine import Engine
-from deeplabcut.core.frame_keys import frame_index
+from deeplabcut.core.frame_keys import frame_index, frame_key, frame_key_width
 from deeplabcut.pose_estimation_pytorch.config import PoseConfig
 from deeplabcut.utils import auxfun_multianimal, auxiliaryfunctions, visualization
 from deeplabcut.utils.auxfun_videos import VideoWriter, collect_video_paths
@@ -1267,7 +1267,7 @@ def _create_video_from_tracks(video, tracks, destfolder, output_name, pcutoff, s
 
     vid = VideoWriter(video)
     nframes = len(vid)
-    strwidth = int(np.ceil(np.log10(nframes)))  # width for strings
+    strwidth = frame_key_width(nframes)  # width of the temporary image names
     nx, ny = vid.dimensions
     # cropping!
     X2 = nx  # 1600
@@ -1275,20 +1275,34 @@ def _create_video_from_tracks(video, tracks, destfolder, output_name, pcutoff, s
     # nx=X2-X1
     numtracks = len(tracks.keys()) - 1
     trackids = [t for t in tracks.keys() if t != "header"]
+    # Index the tracks by frame number instead of rebuilding their keys from the frame
+    # count reported by OpenCV, which can differ from the one used to write the keys
+    tracks_by_frame = {}
+    for trackid in trackids:
+        poses = tracks_by_frame[trackid] = {}
+        for key, pose in tracks[trackid].items():
+            if isinstance(key, (int, np.integer)):
+                poses[int(key)] = pose
+                continue
+            try:
+                poses[frame_index(key)] = pose
+            except ValueError:  # not a frame key, so there is nothing to draw for it
+                continue
     cc = np.random.rand(numtracks + 1, 3)
     fig, ax = visualization.prepare_figure_axes(nx, ny, scale)
     im = ax.imshow(np.zeros((ny, nx)))
     markers = sum([ax.plot([], [], ".", c=c) for c in cc], [])
     for index in tqdm(range(nframes)):
         vid.set_to_frame(index)
-        imname = "frame" + str(index).zfill(strwidth)
+        imname = frame_key(index, strwidth)
         image_output = str(Path(destfolder) / (imname + ".png"))
         frame = vid.read_frame()
         if frame is not None and not Path(image_output).is_file():
             im.set_data(frame[:, X1:X2])
             for n, trackid in enumerate(trackids):
-                if imname in tracks[trackid]:
-                    x, y, p = tracks[trackid][imname][:, :3].reshape((-1, 3)).T
+                pose = tracks_by_frame[trackid].get(index)
+                if pose is not None:
+                    x, y, p = pose[:, :3].reshape((-1, 3)).T
                     markers[n].set_data(x[p > pcutoff], y[p > pcutoff])
                 else:
                     markers[n].set_data([], [])
