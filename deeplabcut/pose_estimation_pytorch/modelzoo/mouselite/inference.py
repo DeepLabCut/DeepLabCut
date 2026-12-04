@@ -57,6 +57,7 @@ def _video_inference_mouselite(
     plot_bboxes: bool = True,
     bboxes_pcutoff: float = 0.9,
     create_labeled_video: bool = True,
+    device: str | None = "auto",
 ) -> dict:
     """Run ``video_inference_superanimal`` with MouseLite as the pose model.
 
@@ -89,6 +90,7 @@ def _video_inference_mouselite(
         checkpoint=customized_pose_checkpoint,
         batch_size=batch_size,
         num_bodyparts=len(model_cfg["metadata"]["bodyparts"]),
+        device=device,
     )
     return _video_inference_superanimal(
         videos,

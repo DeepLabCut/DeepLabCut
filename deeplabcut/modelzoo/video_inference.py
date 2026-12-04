@@ -385,6 +385,7 @@ def video_inference_superanimal(
                 plot_bboxes=plot_bboxes,
                 bboxes_pcutoff=bbox_threshold,
                 create_labeled_video=create_labeled_video,
+                device=device,
             )
 
         torchvision_detector_name = None

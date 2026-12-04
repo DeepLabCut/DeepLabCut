@@ -17,6 +17,8 @@ predictions and a synthetic video.
 
 import pathlib
 import socket
+import sys
+import types
 
 import cv2
 import numpy as np
@@ -29,6 +31,7 @@ from deeplabcut.pose_estimation_pytorch.modelzoo.inference import _video_inferen
 from deeplabcut.pose_estimation_pytorch.modelzoo.mouselite import (
     MOUSELITE_MODEL_NAME,
     MOUSELITE_SUPERANIMAL,
+    MouseLiteInferenceRunner,
     keypoints_to_prediction,
 )
 from deeplabcut.pose_estimation_pytorch.modelzoo.mouselite import inference as ml_inference
@@ -135,6 +138,20 @@ def test_video_inference_superanimal_routes_mouselite_without_a_detector(monkeyp
     args, kwargs = calls[0]
     assert args == (["video.mp4"], MOUSELITE_SUPERANIMAL)
     assert kwargs["detector_name"] is None
+    assert kwargs["device"] == "auto"
+
+
+@pytest.mark.unittest
+def test_runner_forwards_device_to_mouselite(monkeypatch):
+    calls = []
+    models = types.ModuleType("mouselite.models")
+    models.get_model = lambda *a, **kw: calls.append(kw)
+    monkeypatch.setitem(sys.modules, "mouselite", types.ModuleType("mouselite"))
+    monkeypatch.setitem(sys.modules, "mouselite.models", models)
+
+    MouseLiteInferenceRunner(max_individuals=1, device="cuda:0")
+
+    assert calls[0]["device"] == "cuda:0"
 
 
 class _StandInRunner:
@@ -209,7 +226,6 @@ _OPENFIELD_VIDEO = (
 def test_mouselite_runner_on_openfield_frames():
     pytest.importorskip("mouselite", reason="mouselite not installed")
     from deeplabcut.pose_estimation_pytorch.apis.videos import VideoIterator
-    from deeplabcut.pose_estimation_pytorch.modelzoo.mouselite import MouseLiteInferenceRunner
 
     runner = MouseLiteInferenceRunner(max_individuals=2, batch_size=2, num_bodyparts=NUM_BODYPARTS)
     video = VideoIterator(_OPENFIELD_VIDEO)

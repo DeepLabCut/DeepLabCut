@@ -88,6 +88,7 @@ class MouseLiteInferenceRunner:
         bbox_threshold: Detections less confident than this are dropped.
         nms_threshold: IoU above which overlapping detections are suppressed.
         num_bodyparts: Number of keypoints the model must predict.
+        device: Device to run the model on, e.g. ``"auto"``, ``"cuda:0"`` or ``"cpu"``.
     """
 
     def __init__(
@@ -98,6 +99,7 @@ class MouseLiteInferenceRunner:
         bbox_threshold: float = 0.5,
         nms_threshold: float = 0.5,
         num_bodyparts: int | None = None,
+        device: str | None = None,
     ):
         if not isinstance(batch_size, int) or batch_size <= 0:
             raise ValueError(f"batch_size must be a positive integer; is {batch_size}")
@@ -114,7 +116,7 @@ class MouseLiteInferenceRunner:
         self.bbox_threshold = bbox_threshold
         self.nms_threshold = nms_threshold
         self.num_bodyparts = num_bodyparts
-        self.model = get_model("keypoints", checkpoint=checkpoint, batch_size=batch_size)
+        self.model = get_model("keypoints", checkpoint=checkpoint, batch_size=batch_size, device=device)
 
     def inference(
         self,
