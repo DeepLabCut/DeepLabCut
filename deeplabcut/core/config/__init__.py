@@ -1,5 +1,9 @@
-from deeplabcut.core.config.base_config import DLCBaseConfig, DLCVersionedConfig
-from deeplabcut.core.config.project_config import ProjectConfig
+import sys
+
+from dlccore.config import base_config, project_config, validation, versioning
+from dlccore.config.base_config import DLCBaseConfig, DLCVersionedConfig
+from dlccore.config.project_config import ProjectConfig
+
 from deeplabcut.core.config.utils import (
     create_config_template,
     create_config_template_3d,
@@ -17,6 +21,18 @@ from deeplabcut.core.config.utils import (
     write_config_3d,
     write_config_3d_template,
     write_project_config,
+)
+
+# Alias the moved modules under their old paths.
+# Using sys.modules.update means patches and imports like
+# `from deeplabcut.core.config.versioning import ...` reach dlccore directly.
+sys.modules.update(
+    {
+        "deeplabcut.core.config.base_config": base_config,
+        "deeplabcut.core.config.project_config": project_config,
+        "deeplabcut.core.config.validation": validation,
+        "deeplabcut.core.config.versioning": versioning,
+    }
 )
 
 __all__ = [

@@ -208,6 +208,7 @@ def install_debug_recorder(
     capacity: int = LOG_QUEUE_MAXLEN,
     handler_level: int = logging.INFO,
     ensure_logger_level: int | None = None,
+    extra_logger_names: Iterable[str] = (),
 ) -> InMemoryDebugRecorder:
     """Attach a single in-memory recorder to the requested logger namespace.
 
@@ -215,6 +216,10 @@ def install_debug_recorder(
 
     Args:
         logger_name (str): Logger namespace to attach the recorder to.
+        extra_logger_names (Iterable[str]): Further logger namespaces that share
+            the same recorder, for libraries that log outside ``logger_name``
+            (e.g. ``"dlccore"``). Attached even when the recorder already exists,
+            and ``ensure_logger_level`` applies to them too.
         capacity (int): Maximum number of captured records. By default, uses
             LOG_QUEUE_MAXLEN.
         handler_level (int): Minimum level stored by the recorder itself.
@@ -229,26 +234,27 @@ def install_debug_recorder(
     """
     root_logger = logging.getLogger(logger_name)
 
-    existing = getattr(root_logger, _DEBUG_HANDLER_ATTR, None)
-    if isinstance(existing, InMemoryDebugRecorder):
-        return existing
-
-    recorder = InMemoryDebugRecorder(capacity=capacity, level=handler_level)
-    recorder.set_name("deeplabcut-debug-recorder")
+    recorder = getattr(root_logger, _DEBUG_HANDLER_ATTR, None)
+    if not isinstance(recorder, InMemoryDebugRecorder):
+        recorder = InMemoryDebugRecorder(capacity=capacity, level=handler_level)
+        recorder.set_name("deeplabcut-debug-recorder")
 
     # Important:
-    # - attach only to a DLC-owned logger namespace, not the global root logger
+    # - attach only to DLC-owned logger namespaces, not the global root logger
     # - keep propagation unchanged
     # - logger level adjustment, if any, is handled below; "auto" initializes
     #   an unset logger to ``handler_level`` rather than forcing DEBUG
-    root_logger.addHandler(recorder)
+    for name in (logger_name, *extra_logger_names):
+        logger = logging.getLogger(name)
+        if getattr(logger, _DEBUG_HANDLER_ATTR, None) is not recorder:
+            logger.addHandler(recorder)
+            setattr(logger, _DEBUG_HANDLER_ATTR, recorder)
 
-    if isinstance(ensure_logger_level, int):
-        # Only lower verbosity if explicitly requested.
-        if root_logger.getEffectiveLevel() > ensure_logger_level:
-            root_logger.setLevel(ensure_logger_level)
+            if isinstance(ensure_logger_level, int):
+                # Only lower verbosity if explicitly requested.
+                if logger.getEffectiveLevel() > ensure_logger_level:
+                    logger.setLevel(ensure_logger_level)
 
-    setattr(root_logger, _DEBUG_HANDLER_ATTR, recorder)
     return recorder
 
 

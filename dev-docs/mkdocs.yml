@@ -72,6 +72,7 @@ plugins:
         python:
           paths: [".."]  # repo root, so `import deeplabcut` resolves correctly
           options:
+            preload_modules: [dlccore]  # render config classes re-exported from dlccore
             summary: true
             show_root_heading: true
             show_symbol_type_heading: true

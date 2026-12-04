@@ -1309,6 +1309,7 @@ version = "3.0.3"
 source = { editable = "." }
 dependencies = [
     { name = "albumentations" },
+    { name = "dlccore" },
     { name = "dlclibrary" },
     { name = "einops" },
     { name = "filelock" },
@@ -1465,6 +1466,7 @@ knowledge-index = [
 [package.metadata]
 requires-dist = [
     { name = "albumentations", specifier = "<=1.4.3" },
+    { name = "dlccore", specifier = "==0.0.1" },
     { name = "dlclibrary", specifier = ">=0.0.12" },
     { name = "einops" },
     { name = "filelock", specifier = ">=3.12,<4.2" },
@@ -1506,7 +1508,7 @@ requires-dist = [
     { name = "qdarkstyle", marker = "platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'gui'", specifier = "==3.1" },
     { name = "qdarkstyle", marker = "(platform_machine != 'x86_64' and extra == 'gui') or (sys_platform != 'linux' and extra == 'gui')", specifier = ">=3.1" },
     { name = "qtpy", marker = "extra == 'gui'", specifier = ">=2.4" },
-    { name = "ruamel-yaml", specifier = ">=0.15" },
+    { name = "ruamel-yaml", specifier = ">=0.16" },
     { name = "scikit-image", specifier = ">=0.17" },
     { name = "scikit-learn", specifier = ">=1" },
     { name = "scipy", specifier = ">=1.9" },
@@ -1600,6 +1602,21 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/68/bc/d36966de7304047a1001a7559fbf266c464bb5d8cc85464536ef8c9bcc32/distlib-0.4.4.tar.gz", hash = "sha256:ca4175b4ac7f71223cc30ed7248c45d2b38c2439d8ee6e498ab67ed63cf3508d", size = 621304, upload-time = "2026-10-16T13:56:34.203Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c1/2b/238f02a4927fa2e27aa995371d240a468b52e42eae44a678434aff736b38/distlib-0.4.4-py2.py3-none-any.whl", hash = "sha256:cf09d55b1e85a89576b036aeb71550bfd68320f3f21761ca329eadadad918638", size = 472099, upload-time = "2026-10-16T13:56:32.053Z" },
+]
+
+[[package]]
+name = "dlccore"
+version = "0.0.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy" },
+    { name = "pydantic" },
+    { name = "ruamel-yaml" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/dc/ee/3dd533914e3770a1e39f686aec08f00860bf01fc31ece7248cd2223811d9/dlccore-0.0.1.tar.gz", hash = "sha256:dc1262c9c715ba10def2d3337bbc0ee24f9be9571137e94d07853d50616a300a", size = 48737, upload-time = "2026-11-30T13:48:59.319Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/9a/5a/b2ecb6e1e6c094918702a61b811d58f6b1d19690cfc44e3ef134a811397d/dlccore-0.0.1-py3-none-any.whl", hash = "sha256:fbe605dfa5abdf1d47aef0d4a2484f82005c8c97941ffb0b7329b3d28d9c2877", size = 22529, upload-time = "2026-11-30T13:48:58.279Z" },
 ]
 
 [[package]]

@@ -65,6 +65,32 @@ def test_install_debug_recorder_is_idempotent(logger_name: str, clean_logger):
     assert get_debug_recorder(logger_name=logger_name) is recorder1
 
 
+def test_extra_logger_names_share_the_recorder(logger_name: str, clean_logger):
+    # Stands in for "dlccore": a namespace outside logger_name, left at its default level.
+    extra = logging.getLogger(f"dlccore_test_{uuid4()}")
+    try:
+        recorder = install_debug_recorder(logger_name=logger_name)
+        # Added on a later call: the existing recorder is reused and attached to the extra logger
+        again = install_debug_recorder(
+            logger_name=logger_name,
+            ensure_logger_level=logging.INFO,
+            extra_logger_names=[extra.name],
+        )
+        install_debug_recorder(logger_name=logger_name, extra_logger_names=[extra.name])
+
+        assert again is recorder
+        assert extra.handlers.count(recorder) == 1
+        assert extra.level == logging.INFO
+
+        clean_logger.info("from dlc")
+        extra.info("from extra")
+        assert [rec.message for rec in recorder.snapshot()] == ["from dlc", "from extra"]
+    finally:
+        extra.handlers.clear()
+        extra.setLevel(logging.NOTSET)
+        extra.__dict__.pop("_dlc_debug_recorder", None)
+
+
 def test_recorder_captures_messages_and_exceptions(logger_name: str, clean_logger):
     logger = clean_logger
     recorder = install_debug_recorder(logger_name=logger_name, capacity=10, handler_level=logging.DEBUG)
