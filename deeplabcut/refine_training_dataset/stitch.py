@@ -36,7 +36,7 @@ from deeplabcut.core.trackingutils import (
     calc_iou,
 )
 from deeplabcut.utils import auxfun_multianimal, auxiliaryfunctions
-from deeplabcut.utils.auxfun_videos import VideoWriter, collect_video_paths
+from deeplabcut.utils.auxfun_videos import collect_video_paths
 
 
 class EmptyTrackletsError(ValueError):
@@ -1109,12 +1109,12 @@ def stitch_tracklets(
     )
 
     if transformer_checkpoint:
+        from deeplabcut.pose_estimation_pytorch.runners.shelving import read_frame_key_width
         from deeplabcut.pose_tracking_pytorch import inference
 
         dlctrans = inference.DLCTrans(checkpoint=transformer_checkpoint)
 
-    def trans_weight_func(tracklet1, tracklet2, nframe, feature_dict):
-        zfill_width = int(np.ceil(np.log10(nframe)))
+    def trans_weight_func(tracklet1, tracklet2, zfill_width, feature_dict):
         if tracklet1 < tracklet2:
             ind_img1 = tracklet1.inds[-1]
             coord1 = tracklet1.data[-1][:, :2]
@@ -1137,7 +1137,6 @@ def stitch_tracklets(
     written_videos = []
     for video in vids:
         print("Processing... ", video)
-        nframe = len(VideoWriter(video))
         videofolder = str(Path(video).parents[0])
         dest = destfolder or videofolder
         deeplabcut.utils.auxiliaryfunctions.attempt_to_make_folder(dest)
@@ -1152,6 +1151,7 @@ def stitch_tracklets(
                 feature_dict = shelve.open(feature_dict_path, flag="r")
             except dbm.error as err:
                 raise FileNotFoundError(f"{feature_dict_path} does not exist. Did you run transformer_reID()?") from err
+            zfill_width = read_frame_key_width(feature_dict)
 
         dataname = str(Path(dest) / (vname + DLCscorer + ".h5"))
 
@@ -1172,7 +1172,7 @@ def stitch_tracklets(
             if transformer_checkpoint:
                 stitcher.build_graph(
                     max_gap=max_gap,
-                    weight_func=partial(trans_weight_func, nframe=nframe, feature_dict=feature_dict),
+                    weight_func=partial(trans_weight_func, zfill_width=zfill_width, feature_dict=feature_dict),
                 )
             else:
                 stitcher.build_graph(max_gap=max_gap, weight_func=current_weight_func)

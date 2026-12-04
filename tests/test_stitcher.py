@@ -155,13 +155,12 @@ def test_stitcher_rejects_header_only_tracklets(real_tracklets):
 def run_stitch_tracklets(tmp_path, monkeypatch):
     """Runs ``stitch_tracklets`` on a tracklets pickle written to ``tmp_path``.
 
-    The project config, scorer name and video reader are stubbed so that no project
-    or video is needed.
+    The project config and scorer name are stubbed so that no project or video is
+    needed.
     """
     video = tmp_path / "video.mp4"
     cfg = {"individuals": ["mickey", "minnie", "bianca"], "TrainingFraction": [0.95]}
     monkeypatch.setattr(stitch, "collect_video_paths", lambda *args, **kwargs: [video])
-    monkeypatch.setattr(stitch, "VideoWriter", lambda *args, **kwargs: range(50))
     monkeypatch.setattr(stitch.auxiliaryfunctions, "read_config", lambda *args, **kwargs: cfg)
     monkeypatch.setattr(stitch.auxiliaryfunctions, "get_scorer_name", lambda *args, **kwargs: ("DLC_scorer", None))
     monkeypatch.setattr(stitch.auxfun_multianimal, "get_track_method", lambda *args, **kwargs: "ellipse")

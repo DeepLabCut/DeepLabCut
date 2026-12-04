@@ -18,6 +18,8 @@ import pytest
 from deeplabcut.pose_estimation_pytorch.runners.shelving import (
     ShelfReader,
     ShelfWriter,
+    frame_key,
+    read_frame_key_width,
 )
 
 POSE_CFG = {
@@ -92,6 +94,39 @@ def test_key_str_width(tmp_path, num_frames, width):
     expected_key = "frame" + "0".zfill(width)
     assert expected_key in reader.keys()
     reader.close()
+
+
+def test_read_frame_key_width_uses_stored_width(tmp_path):
+    """The key width follows the frame count given to the writer, not the number of
+    frames that were written, so readers must not recompute it from the keys."""
+    writer = ShelfWriter(POSE_CFG, tmp_path / "shelf", num_frames=1000)
+    writer.open()
+    for _ in range(3):
+        writer.add_prediction(_make_bodyparts())
+    writer.close()
+
+    reader = ShelfReader(tmp_path / "shelf")
+    reader.open()
+    width = read_frame_key_width(reader)
+    assert width == 3
+    assert all(frame_key(i, width) in reader.keys() for i in range(3))
+    reader.close()
+
+
+@pytest.mark.parametrize(
+    "data,width",
+    [
+        ({"metadata": {}, "frame007": {}}, 3),
+        ({"metadata": {"key_str_width": None}, "frame7": {}}, 1),
+        ({"metadata": {}}, 1),
+        # TensorFlow feature shelves have frame keys but no metadata entry
+        ({"frame07": {}, "frame08": {}}, 2),
+        # zfill does not truncate, so later frames can have longer keys
+        ({"frame100": {}, "frame99": {}}, 2),
+    ],
+)
+def test_read_frame_key_width_without_stored_width(data, width):
+    assert read_frame_key_width(data) == width
 
 
 # -- data shape ---------------------------------------------------------------
