@@ -132,13 +132,32 @@ jobs:
 
       - name: Install dependencies
         shell: bash -el {0} # Important to enable conda env
+        env:
+          FLOOR: ${{ matrix.floor || 'false' }}
         run: |
           python -m ensurepip --upgrade
           python -m pip install --upgrade pip setuptools wheel
           python -m pip install dependency-groups
+
+          constraints=()
+          if [ "$FLOOR" == "true" ]; then
+            # Pin every declared lower bound in [project].dependencies to its exact
+            # floor version. Unbounded deps and dependency groups resolve as usual.
+            python -m pip install packaging tomli
+            python tools/make_floor_constraints.py -o floor-constraints.txt
+            echo "Floor constraints:"
+            cat floor-constraints.txt
+            constraints=(-c floor-constraints.txt)
+          fi
+
           # knowledge-index: tests/tools/knowledge_indexing exercises the real
           # extractors, which import griffe, docutils and markdown-it.
-          python -m pip install --no-cache-dir -e ".${{ matrix.extras }}" --group dev --group knowledge-index
+          python -m pip install --no-cache-dir -e ".${{ matrix.extras }}" --group dev --group knowledge-index "${constraints[@]}"
+
+          if [ "$FLOOR" == "true" ]; then
+            echo "Installed packages:"
+            python -m pip list
+          fi
 
       - name: Force-install upgrade packages
         if: ${{ env.PIP_OVERRIDES != '' }}
