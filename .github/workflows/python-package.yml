@@ -7,6 +7,11 @@ on:
       concurrency_key:
         required: false
         type: string
+      ref:
+        # Git ref to check out; empty means the commit that triggered the run.
+        required: false
+        type: string
+        default: ""
       matrix_json:
         required: true
         type: string
@@ -41,6 +46,11 @@ on:
         description: "Optional stable key to dedupe manual runs (for example: pr-123)"
         required: false
         type: string
+      ref:
+        description: "Git ref to check out (default: the selected branch)"
+        required: false
+        type: string
+        default: ""
       matrix_json:
         description: "JSON matrix definition"
         required: true
@@ -99,6 +109,7 @@ jobs:
             || github.run_id }}-
         ${{ matrix.os }}-${{ matrix.python-version }}
         ${{ matrix.id && format('-{0}', matrix.id) || '' }}
+        ${{ inputs.ref && format('-{0}', inputs.ref) || '' }}
       cancel-in-progress: true
 
     strategy:
@@ -108,6 +119,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Free up disk space
         if: runner.os == 'Linux'
