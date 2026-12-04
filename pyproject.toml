@@ -51,7 +51,8 @@ dependencies = [
   "pycocotools",
   "pydantic>=2.12,<3",
   "pyyaml",
-  "ruamel-yaml>=0.15",
+  # ruamel-yaml<0.16 is sdist-only with a C extension that no longer compiles.
+  "ruamel-yaml>=0.16",
   "scikit-image>=0.19",
   "scikit-learn>=1.0.2",
   "scipy>=1.9",
