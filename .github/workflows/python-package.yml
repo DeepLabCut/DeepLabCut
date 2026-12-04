@@ -141,8 +141,10 @@ jobs:
 
           constraints=()
           if [ "$FLOOR" == "true" ]; then
-            # Pin every declared lower bound in [project].dependencies to its exact
-            # floor version. Unbounded deps and dependency groups resolve as usual.
+            # Pin every declared lower bound in [project].dependencies to its floor
+            # release series. Constraints apply to the whole install, so dependency
+            # groups are resolved against the pinned floors too; only packages
+            # without a declared floor resolve freely.
             python -m pip install packaging tomli
             python tools/make_floor_constraints.py -o floor-constraints.txt
             echo "Floor constraints:"

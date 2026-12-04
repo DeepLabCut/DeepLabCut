@@ -15,10 +15,12 @@ release itself; scikit-image starts at 0.17.1):
     h5py>=3.15.1; platform_system=='Darwin'    ->  h5py==3.15.1.*; platform_system == "Darwin"
 
 Exact pins (``==``) are kept as they are. Requirements without a lower bound
-(e.g. ``timm``) are left unconstrained, so
-they resolve as usual. Exclusive lower bounds (``>X``) have no well-defined
-floor; they are skipped with a warning. Dependency groups (dev tooling) are
-never constrained.
+(e.g. ``timm``) get no constraint of their own. Exclusive lower bounds (``>X``)
+have no well-defined floor; they are skipped with a warning.
+
+Dependency groups (dev tooling) are not read, but pip applies the constraints to
+the whole install: anything installed alongside, groups included, is resolved
+against the pinned floors. Only packages without a declared floor resolve freely.
 
 Usage:
     python tools/make_floor_constraints.py > floors.txt
