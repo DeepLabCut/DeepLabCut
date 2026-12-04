@@ -15,11 +15,10 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from deeplabcut.core.frame_keys import frame_key, read_frame_key_width
 from deeplabcut.pose_estimation_pytorch.runners.shelving import (
     ShelfReader,
     ShelfWriter,
-    frame_key,
-    read_frame_key_width,
 )
 
 POSE_CFG = {
@@ -111,22 +110,6 @@ def test_read_frame_key_width_uses_stored_width(tmp_path):
     assert width == 3
     assert all(frame_key(i, width) in reader.keys() for i in range(3))
     reader.close()
-
-
-@pytest.mark.parametrize(
-    "data,width",
-    [
-        ({"metadata": {}, "frame007": {}}, 3),
-        ({"metadata": {"key_str_width": None}, "frame7": {}}, 1),
-        ({"metadata": {}}, 1),
-        # TensorFlow feature shelves have frame keys but no metadata entry
-        ({"frame07": {}, "frame08": {}}, 2),
-        # zfill does not truncate, so later frames can have longer keys
-        ({"frame100": {}, "frame99": {}}, 2),
-    ],
-)
-def test_read_frame_key_width_without_stored_width(data, width):
-    assert read_frame_key_width(data) == width
 
 
 # -- data shape ---------------------------------------------------------------

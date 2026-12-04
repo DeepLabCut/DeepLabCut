@@ -25,13 +25,13 @@ import deeplabcut.utils.auxiliaryfunctions as auxiliaryfunctions
 from deeplabcut.core import trackingutils
 from deeplabcut.core.deprecation import renamed_parameter
 from deeplabcut.core.engine import Engine
+from deeplabcut.core.frame_keys import frame_key, frame_key_width
 from deeplabcut.core.inferenceutils import Assembly
 from deeplabcut.pose_estimation_pytorch.apis.utils import (
     get_scorer_name,
     parse_snapshot_index_for_analysis,
 )
 from deeplabcut.pose_estimation_pytorch.data.dlcloader import DLCLoader
-from deeplabcut.pose_estimation_pytorch.runners.shelving import frame_key, frame_key_width
 from deeplabcut.utils.auxfun_videos import collect_video_paths
 
 
