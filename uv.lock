@@ -1506,7 +1506,7 @@ requires-dist = [
     { name = "qdarkstyle", marker = "platform_machine == 'x86_64' and sys_platform == 'linux' and extra == 'gui'", specifier = "==3.1" },
     { name = "qdarkstyle", marker = "(platform_machine != 'x86_64' and extra == 'gui') or (sys_platform != 'linux' and extra == 'gui')", specifier = ">=3.1" },
     { name = "qtpy", marker = "extra == 'gui'", specifier = ">=2.4" },
-    { name = "ruamel-yaml", specifier = ">=0.15" },
+    { name = "ruamel-yaml", specifier = ">=0.16" },
     { name = "scikit-image", specifier = ">=0.19" },
     { name = "scikit-learn", specifier = ">=1.0.2" },
     { name = "scipy", specifier = ">=1.9" },
