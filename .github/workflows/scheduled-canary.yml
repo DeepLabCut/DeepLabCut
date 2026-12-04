@@ -1,0 +1,66 @@
+name: Scheduled canary lane
+
+# Runs the canary lane weekly on main and dev, to catch upstream dependency
+# releases that break us without any change in this repository. On a scheduled
+# failure, opens (or comments on) a tracking issue so the failure is not missed:
+# GitHub only notifies whoever last edited the cron line.
+#
+# NOTE: scheduled workflows only run from the default branch (main). This file
+# takes effect once it is on main.
+#
+# This lives apart from canary.yml because reusable workflows cannot request
+# more permissions than their caller: the issues:write job here would otherwise
+# break intelligent-testing.yml (contents: read).
+
+on:
+  schedule:
+    - cron: "0 4 * * 1" # Mondays 04:00 UTC
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Git ref to test (default: the selected branch)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  canary:
+    name: Canary (${{ matrix.ref || github.ref_name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: ${{ fromJson(github.event_name == 'schedule' && '["main","dev"]' || format('["{0}"]', inputs.ref)) }}
+    uses: ./.github/workflows/canary.yml
+    with:
+      concurrency_key: scheduled-canary
+      ref: ${{ matrix.ref }}
+      # Every cell is signal on a timer: fail on any cell, not just strict ones.
+      continue_on_error: false
+      strict_cells: true
+
+  report-failure:
+    name: Open issue on scheduled failure
+    needs: canary
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update tracking issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Scheduled canary lane is failing"
+          body="The scheduled canary run failed: $RUN_URL"
+          number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
+            --jq "map(select(.title == \"$title\")) | .[0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body" --label CI
+          fi
