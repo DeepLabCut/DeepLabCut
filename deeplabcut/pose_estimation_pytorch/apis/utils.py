@@ -69,6 +69,8 @@ from deeplabcut.pose_estimation_pytorch.utils import resolve_device
 from deeplabcut.utils import auxiliaryfunctions
 from deeplabcut.utils.auxfun_videos import SUPPORTED_VIDEOS, collect_video_paths
 
+logger = logging.getLogger(__name__)
+
 
 def parse_snapshot_index_for_analysis(
     cfg: ProjectConfig | dict | Path | str,
@@ -96,7 +98,7 @@ def parse_snapshot_index_for_analysis(
     if snapshot_index is None:
         snapshot_index = cfg["snapshotindex"]
     if snapshot_index == "all":
-        logging.warning(
+        logger.warning(
             "snapshotindex is set to 'all' (in the config.yaml file or as given to "
             "`analyze_...`). Running data analysis with all snapshots is very "
             "costly! Use the function 'evaluate_network' to choose the best the "
@@ -112,7 +114,7 @@ def parse_snapshot_index_for_analysis(
             detector_snapshot_index = cfg.get("detector_snapshotindex", -1)
 
         if detector_snapshot_index == "all":
-            logging.warning(
+            logger.warning(
                 f"detector_snapshotindex is set to '{detector_snapshot_index}' (in the "
                 "config.yaml file or as given to `analyze_...`). Running data analysis "
                 "with all snapshots is very costly! Use 'evaluate_network' to choose "
@@ -194,9 +196,10 @@ def get_model_snapshots(
         all_snapshots = snapshot_manager.snapshots()
         snapshots = [s for s in all_snapshots if s.path.stem in snapshot_filter]
         if len(snapshots) != len(snapshot_filter):
-            print("Warning: could not find all `snapshots_to_evaluate`.")
-            print(f"  Requested snapshots: {snapshot_filter}")
-            print(f"  Found snapshots: {[s.path.stem for s in all_snapshots]}")
+            logger.warning(
+                f"Could not find all `snapshots_to_evaluate`. Requested: {snapshot_filter}; "
+                f"found: {[s.path.stem for s in all_snapshots]}."
+            )
             print(f"  Snapshots returned: {[s.path.stem for s in snapshots]}")
         return snapshots
 

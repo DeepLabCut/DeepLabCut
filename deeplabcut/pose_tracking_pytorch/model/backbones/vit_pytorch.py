@@ -31,12 +31,15 @@ for some einops/einsum fun
 Hacked together by / Copyright 2020 Ross Wightman
 """
 
+import logging
 import math
 from functools import partial
 
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+
+logger = logging.getLogger(__name__)
 
 
 def drop_path(x, drop_prob: float = 0.0, training: bool = False):
@@ -329,9 +332,9 @@ class DLCTransReID(nn.Module):
             try:
                 self.state_dict()[k].copy_(v)
             except Exception:
-                print("===========================ERROR=========================")
-                print(
-                    f"shape do not match in k :{k}: param_dict{v.shape} vsself.state_dict(){self.state_dict()[k].shape}"
+                logger.warning(
+                    f"Not loading {k}: the checkpoint's shape {tuple(v.shape)} does not match "
+                    f"the model's {tuple(self.state_dict()[k].shape)}."
                 )
 
 

@@ -31,6 +31,8 @@ from deeplabcut.pose_estimation_pytorch.models.target_generators import (
     TARGET_GENERATORS,
 )
 
+logger = logging.getLogger(__name__)
+
 
 class PoseModel(nn.Module):
     """A pose estimation model.
@@ -201,8 +203,8 @@ class PoseModel(nn.Module):
         model = PoseModel(cfg=cfg, backbone=backbone, neck=neck, heads=heads)
 
         if weight_init is not None:
-            logging.info(f"Loading pretrained model weights: {weight_init}")
-            logging.info(f"The pose model is loading from {weight_init.snapshot_path}")
+            logger.info(f"Loading pretrained model weights: {weight_init}")
+            logger.info(f"The pose model is loading from {weight_init.snapshot_path}")
             snapshot = torch.load(weight_init.snapshot_path, map_location="cpu")
             state_dict = snapshot["model"]
 

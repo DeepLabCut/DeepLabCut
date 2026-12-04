@@ -48,6 +48,8 @@ from deeplabcut.refine_training_dataset.stitch import stitch_tracklets
 from deeplabcut.utils import VideoReader, auxiliaryfunctions
 from deeplabcut.utils.auxfun_videos import collect_video_paths
 
+logger = logging.getLogger(__name__)
+
 
 class VideoIterator(VideoReader):
     """A class to iterate over videos, with possible added context."""
@@ -237,11 +239,11 @@ def video_inference(
             f"by re-encoding your video (tips on how to do that: {tip_url}{header})"
         )
         if len(predictions) == 0:
-            logging.warning(
+            logger.warning(
                 f"No predictions were produced for {video.video_path}: the video could not be read. {reencoding_tip}"
             )
         elif len(predictions) != n_frames:
-            logging.warning(
+            logger.warning(
                 f"The video metadata indicates that there are {n_frames} frames in "
                 f"the video, but only {len(predictions)} were able to be processed. "
                 f"{reencoding_tip}"
@@ -606,7 +608,7 @@ def analyze_videos(
 
             num_predicted = len(predictions) if shelf_writer is None else shelf_writer.frames_written
             if num_predicted == 0:
-                logging.warning(f"Skipping {video}: no frames could be read, so no results are written.")
+                logger.warning(f"Skipping {video}: no frames could be read, so no results are written.")
                 skipped_videos.append(video)
                 continue
 
@@ -701,7 +703,7 @@ def analyze_videos(
                     # ever detected yields 0.
                     if num_assemblies == 0:
                         skipped_videos.append(video)
-                        logging.warning(
+                        logger.warning(
                             f"No animals were detected in {video}, so there is "
                             "nothing to track: skipping tracklet stitching. The pose "
                             f"predictions are still available in {output_pkl}."
@@ -736,7 +738,7 @@ def analyze_videos(
                             h5_files_created = True
                         else:
                             skipped_videos.append(video)
-                            logging.warning(
+                            logger.warning(
                                 f"Tracklet stitching produced no tracks for {video}, so no "
                                 "tracking file was written; see the warning above. "
                                 f"The pose predictions are still available in {output_pkl}."
@@ -757,7 +759,7 @@ def analyze_videos(
         )
 
     if skipped_videos:
-        logging.warning(
+        logger.warning(
             f"{len(skipped_videos)} of {len(videos)} video(s) could not be fully processed: "
             f"{', '.join(str(v) for v in skipped_videos)}. See the warning for each video "
             "above. Possible reasons: no frames could be read (re-encoding may help, see "

@@ -21,6 +21,8 @@ import numpy as np
 import torch
 import torch.nn as nn
 
+logger = logging.getLogger(__name__)
+
 ModelType = TypeVar("ModelType", bound=nn.Module)
 
 _load_weights_only: bool = os.getenv("TORCH_LOAD_WEIGHTS_ONLY", "true").lower() in (
@@ -149,7 +151,7 @@ def attempt_snapshot_load(
 
         snapshot = torch.load(path, map_location=device, weights_only=weights_only)
     except pickle.UnpicklingError as err:
-        logging.error(
+        logger.error(
             f"\nFailed to load the snapshot: {path}.\n\n"
             "If you trust the snapshot that you're trying to load, you can try\n"
             "calling `Runner.load_snapshot` with `weights_only=False`. See the \n"
@@ -229,7 +231,7 @@ def _add_numpy_to_torch_safe_globals():
 
         torch.serialization.add_safe_globals([np.dtype, Float64DType, scalar])
     except Exception as err:
-        logging.warning(
+        logger.warning(
             "Could not register NumPy types with torch.serialization (%s). Snapshots "
             "whose metrics contain NumPy floats may fail to load with weights_only=True; "
             "run fix_snapshot_metadata() on them if loading fails.",

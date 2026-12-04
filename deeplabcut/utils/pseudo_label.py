@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections import defaultdict
 from pathlib import Path
 
@@ -31,6 +32,8 @@ from deeplabcut.pose_estimation_pytorch.apis.utils import get_inference_runners
 from deeplabcut.pose_estimation_pytorch.modelzoo.utils import (
     select_device,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class NumpyEncoder(json.JSONEncoder):
@@ -380,7 +383,10 @@ def dlc3predictions_2_annotation_from_video(
 
     # Ensure predictions and image_paths have the same length before subsampling
     if len(predictions) != len(image_paths):
-        print(f"Warning: predictions length ({len(predictions)}) != image_paths length ({len(image_paths)})")
+        logger.warning(
+            f"There are {len(predictions)} predictions for {len(image_paths)} images; using the first "
+            f"{min(len(predictions), len(image_paths))} of each."
+        )
         # Take the minimum length to avoid index errors
         min_length = min(len(predictions), len(image_paths))
         predictions = predictions[:min_length]

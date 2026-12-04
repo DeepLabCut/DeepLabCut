@@ -9,6 +9,7 @@
 # Licensed under GNU Lesser General Public License v3.0
 #
 
+import logging
 from itertools import islice
 from pathlib import Path
 
@@ -16,6 +17,8 @@ import pandas as pd
 
 from deeplabcut.utils import auxiliaryfunctions
 from deeplabcut.utils.auxfun_videos import collect_video_paths
+
+logger = logging.getLogger(__name__)
 
 SUPPORTED_FILETYPES = "csv", "nwb"
 
@@ -80,7 +83,7 @@ def convertcsv2h5(config: str | Path, userfeedback=True, scorer=None):
                 data.to_hdf(h5_path, key="df_with_missing", mode="w")
                 data.to_csv(fn)
         except FileNotFoundError:
-            print("Attention:", folder, "does not appear to have labeled data!")
+            logger.warning(f"{folder} does not appear to have labeled data.")
 
 
 # TODO: @deruyter92 2026-05-20: this function uses videotype instead of video_extensions.
@@ -195,12 +198,12 @@ def _convert_h5_files_to(filetype, config, h5_files, videos):
     elif h5_files:
         # Reporting success here would hide the most common cause: the videos the H5
         # files belong to were filtered out by `videotype`, so nothing was screened.
-        print(
+        logger.warning(
             f"No H5 files were converted to {filetype.upper()}: none of the {len(h5_files)} H5 file(s) "
             f"found belong to any of the {len(videos)} screened video(s)."
         )
     else:
-        print(f"No H5 files were found to convert to {filetype.upper()}.")
+        logger.warning(f"No H5 files were found to convert to {filetype.upper()}.")
 
 
 def merge_windowsannotationdataONlinuxsystem(cfg):
@@ -220,7 +223,7 @@ def merge_windowsannotationdataONlinuxsystem(cfg):
             guarantee_multiindex_rows(data)
             AnnotationData.append(data)
         except FileNotFoundError:
-            print(filename, " not found (perhaps not annotated)")
+            logger.warning(f"{filename} not found (perhaps not annotated).")
 
     return AnnotationData
 

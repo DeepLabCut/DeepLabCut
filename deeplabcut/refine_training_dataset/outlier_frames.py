@@ -11,6 +11,7 @@
 
 
 import argparse
+import logging
 import re
 from collections.abc import Sequence
 from pathlib import Path
@@ -31,6 +32,8 @@ from deeplabcut.utils import (
     visualization,
 )
 from deeplabcut.utils.auxfun_videos import VideoWriter, collect_video_paths
+
+logger = logging.getLogger(__name__)
 
 
 def find_outliers_in_raw_data(
@@ -361,7 +364,7 @@ def extract_outlier_frames(
 
     Videos = collect_video_paths(videos, extensions=video_extensions)
     if len(Videos) == 0:
-        print("No suitable videos found in", videos)
+        logger.warning(f"No suitable videos found in {videos}.")
 
     for video in Videos:
         if destfolder is None:
@@ -893,7 +896,7 @@ def ExtractFramesbasedonPreselection(
         print(rf"The outlier frames are extracted. They are stored in the subdirectory labeled-data\{vname}.")
         print("Once you extracted frames for all videos, use 'refine_labels' to manually correct the labels.")
     else:
-        print("No frames were extracted.")
+        logger.warning("No outlier frames were extracted.")
 
 
 def PlottingSingleFrame(
@@ -981,7 +984,7 @@ def PlottingSingleFramecv2(
         cap.set_to_frame(index)
         frame = cap.read_frame(crop=True)
         if frame is None:
-            print("Frame could not be read.")
+            logger.warning(f"Frame {index} could not be read.")
             return
         image = img_as_ubyte(frame)
         io.imsave(imagename1, image)
@@ -1057,7 +1060,7 @@ def merge_datasets(config: str | Path, forceiterate=None):
         elif (folder / ("CollectedData_" + cfg["scorer"] + ".h5")).is_file():  # Folder that contains human data set...
             pass
         else:
-            print("The following folder was not manually refined,...", folder)
+            logger.warning(f"{folder} was not manually refined.")
             flagged = True
             # this folder does not contain a MachineLabelsRefine file (not updated...)
 
