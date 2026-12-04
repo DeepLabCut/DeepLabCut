@@ -178,7 +178,7 @@ python -m pip install .[docs]
 jupyter-book build .
 ```
 
-`.github/workflows/build-book.yml` is the canonical CI implementation.
+`.github/workflows/build-main-docs.yml` is the canonical CI implementation (`.github/workflows/build-dev-docs.yml` builds the dev docs).
 
 ---
 
