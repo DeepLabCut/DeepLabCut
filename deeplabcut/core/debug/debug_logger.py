@@ -548,7 +548,7 @@ def format_debug_report(
 
     blocks = {"Recent logs": logs_text} if log_blocks is None else log_blocks
     for title, text in blocks.items():
-        lines.append(f"## {title}")
+        lines.append(f"### {title}")
         lines.append("```text")
         lines.append(text or "<no captured logs>")
         lines.append("```")
