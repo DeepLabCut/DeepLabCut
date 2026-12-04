@@ -52,13 +52,28 @@ class CameraConfig3D(DLCBaseConfig):
     trainingsetindex: NonNegativeInt = 0
 
 
-# Per-camera key of the config.yaml template, e.g. `shuffle_camera-3`
-_TEMPLATE_CAMERA_KEY = re.compile(rf"(?:{'|'.join(CameraConfig3D.model_fields)})_camera-\d+")
+# Per-camera key of config.yaml, e.g. `shuffle_camera-3` or `config_file_left`. No declared
+# field of ProjectConfig3D matches it, so any such key belongs to a (possibly removed) camera.
+_CAMERA_SETTING_KEY = re.compile(rf"(?:{'|'.join(CameraConfig3D.model_fields)})_.+")
 
 _CAMERAS_COMMENT = (
     "\nNumber of cameras, camera names, path of the config files, shuffle index and "
     "trainingsetindex used to analyze videos:"
 )
+
+
+def _parse_camera_names(camera_names: Any) -> list[str]:
+    """Check that ``camera_names`` is a list of unique names; numbers are converted to strings."""
+    if not isinstance(camera_names, (list, tuple)):
+        raise ValueError(f"camera_names must be a list of camera names, got {camera_names!r}")
+    names = []
+    for name in camera_names:
+        if isinstance(name, bool) or not isinstance(name, (str, int)):
+            raise ValueError(f"camera_names must contain strings (or numbers), got {name!r} in {camera_names!r}")
+        names.append(str(name))
+    if duplicates := sorted({name for name in names if names.count(name) > 1}):
+        raise ValueError(f"camera_names must be unique, got duplicates {duplicates} in {names}")
+    return names
 
 
 def _warn_on_num_cameras_mismatch(num_cameras: Any, cameras: Any) -> None:
@@ -149,6 +164,9 @@ class ProjectConfig3D(DLCVersionedConfig):
         # num_cameras is derived from the cameras; a stored value only gets checked
         num_cameras = data.get("num_cameras")
         data = {key: value for key, value in data.items() if key != "num_cameras"}
+        # An empty project_path is left unset; from_yaml repairs it to the config.yaml folder
+        if "project_path" in data and data["project_path"] is None:
+            del data["project_path"]
         if "camera_names" not in data:
             if "cameras" not in data and {"video_sets", "bodyparts", "TrainingFraction"} & data.keys():
                 raise ValueError(
@@ -164,19 +182,26 @@ class ProjectConfig3D(DLCVersionedConfig):
         # Keys named after a camera are collected for every camera first: with default names
         # listed out of order (e.g. [camera-2, camera-1]), `<setting>_camera-<i>` belongs to
         # another camera and must not be consumed as camera i's template key.
-        cameras = {name: {} for name in data.pop("camera_names")}
+        # A named key counts when present, even if empty: an explicit `config_file_left: null`
+        # must not be filled from a stale template key. Empty values fall back to the defaults.
+        cameras = {name: {} for name in _parse_camera_names(data.pop("camera_names"))}
+        named = {name: set() for name in cameras}
         for name, settings in cameras.items():
             for setting in CameraConfig3D.model_fields:
-                if (value := data.pop(f"{setting}_{name}", None)) is not None:
-                    settings[setting] = value
-        # The template's camera-<i> keys fill the remaining settings
+                key = f"{setting}_{name}"
+                if key in data:
+                    named[name].add(setting)
+                    if (value := data.pop(key)) is not None:
+                        settings[setting] = value
+        # The template's camera-<i> keys fill the settings without a named key
         # (calibrate_cameras used to rename only some of them to the camera names).
-        for i, settings in enumerate(cameras.values(), start=1):
+        for i, (name, settings) in enumerate(cameras.items(), start=1):
             for setting in CameraConfig3D.model_fields:
-                if (value := data.pop(f"{setting}_camera-{i}", None)) is not None:
-                    settings.setdefault(setting, value)
-        # Template keys left over from cameras removed from camera_names
-        if leftover := sorted(key for key in data if _TEMPLATE_CAMERA_KEY.fullmatch(key)):
+                value = data.pop(f"{setting}_camera-{i}", None)
+                if value is not None and setting not in named[name]:
+                    settings[setting] = value
+        # Per-camera keys left over from cameras removed from camera_names
+        if leftover := sorted(key for key in data if _CAMERA_SETTING_KEY.fullmatch(key)):
             logger.warning(
                 f"Ignoring settings of cameras not listed in camera_names: {leftover}. "
                 "They are removed from config.yaml the next time it is written."
@@ -184,7 +209,7 @@ class ProjectConfig3D(DLCVersionedConfig):
             data = {key: value for key, value in data.items() if key not in leftover}
         data["cameras"] = cameras
         _warn_on_num_cameras_mismatch(num_cameras, cameras)
-        return data  # other keys of unknown cameras are left for pydantic to reject
+        return data
 
     @model_serializer(mode="wrap")
     def flatten_camera_keys(self, handler) -> dict[str, Any]:
@@ -195,7 +220,8 @@ class ProjectConfig3D(DLCVersionedConfig):
         data["camera_names"] = list(cameras)
         for setting in CameraConfig3D.model_fields:
             for name, settings in cameras.items():
-                data[f"{setting}_{name}"] = settings[setting]
+                if setting in settings:  # may be left out, e.g. with exclude_none
+                    data[f"{setting}_{name}"] = settings[setting]
         return data
 
     def to_commented_map(self) -> CommentedMap:

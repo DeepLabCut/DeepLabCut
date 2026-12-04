@@ -131,16 +131,76 @@ def test_default_camera_names_out_of_order_keep_their_own_keys(flat_config):
     assert (cfg.cameras["camera-2"].shuffle, cfg.cameras["camera-2"].trainingsetindex) == (2, 1)
 
 
-def test_ignores_template_keys_of_removed_cameras(flat_config, caplog):
-    """A camera removed from camera_names leaves its template keys behind."""
-    flat_config.update({"config_file_camera-3": "/2d/cam3/config.yaml", "shuffle_camera-3": 3})
+@pytest.mark.parametrize("removed", ["camera-3", "top"])
+def test_ignores_keys_of_removed_cameras(flat_config, caplog, removed):
+    """A camera removed from camera_names leaves its keys behind: template keys, or keys
+    named after the camera (written by calibrate_cameras)."""
+    leftover = {f"config_file_{removed}": "/2d/cam3/config.yaml", f"shuffle_{removed}": 3}
+    flat_config.update(leftover)
 
     with caplog.at_level("WARNING"):
         dumped = ProjectConfig3D.from_dict(flat_config).to_dict()
 
     assert dumped["camera_names"] == ["camera-1", "camera-2"]
-    assert not {"config_file_camera-3", "shuffle_camera-3"} & dumped.keys()
-    assert "shuffle_camera-3" in caplog.text
+    assert not leftover.keys() & dumped.keys()
+    assert f"shuffle_{removed}" in caplog.text
+
+
+def test_explicit_null_is_not_filled_from_stale_template_key(flat_config):
+    """An empty named key is an unset setting, not a reason to use another camera's template key."""
+    flat_config["camera_names"] = ["left", "right"]
+    flat_config["config_file_left"] = None  # template key config_file_camera-1 still present
+
+    cfg = ProjectConfig3D.from_dict(flat_config)
+
+    assert cfg.cameras["left"].config_file is None
+    assert cfg.cameras["right"].config_file == Path("/2d/cam2/config.yaml")
+
+
+def test_empty_named_setting_uses_the_default(flat_config):
+    flat_config["shuffle_camera-1"] = None
+
+    assert ProjectConfig3D.from_dict(flat_config).cameras["camera-1"].shuffle == 1
+
+
+def test_from_yaml_repairs_empty_project_path(flat_config, tmp_path):
+    path = tmp_path / "config.yaml"
+    write_config(path, {**flat_config, "project_path": None})
+
+    assert ProjectConfig3D.from_yaml(path).project_path == tmp_path.absolute()
+
+
+def test_numeric_camera_names_become_strings(flat_config):
+    flat_config.update({"camera_names": [1, 2], "config_file_1": "/2d/one/config.yaml"})
+
+    cfg = ProjectConfig3D.from_dict(flat_config)
+
+    assert cfg.camera_names == ["1", "2"]
+    assert cfg.cameras["1"].config_file == Path("/2d/one/config.yaml")
+
+
+@pytest.mark.parametrize(
+    "camera_names, match",
+    [
+        ("left", "must be a list"),
+        (None, "must be a list"),
+        (["left", "left"], "must be unique"),
+        (["left", None], "must contain strings"),
+    ],
+    ids=["string", "null", "duplicates", "null_name"],
+)
+def test_rejects_invalid_camera_names(flat_config, camera_names, match):
+    with pytest.raises(ValidationError, match=match):
+        ProjectConfig3D.from_dict({**flat_config, "camera_names": camera_names})
+
+
+def test_dump_with_excluded_camera_settings():
+    cfg = ProjectConfig3D(cameras={"left": CameraConfig3D()})
+
+    dumped = cfg.model_dump(exclude_none=True)
+
+    assert "config_file_left" not in dumped
+    assert dumped["shuffle_left"] == 1
 
 
 def test_ignores_keys_of_the_2d_project_template(flat_config):
@@ -162,10 +222,9 @@ def test_explains_2d_project_config():
     "extra, match",
     [
         ({"unknown_key": 1}, "(?s)unknown_key.*Extra inputs are not permitted"),
-        ({"shuffle_top": 1}, "(?s)shuffle_top.*Extra inputs are not permitted"),
         ({"shuffle_camera-1": -1}, "greater than or equal to 0"),
     ],
-    ids=["unknown_key", "unknown_camera", "invalid_shuffle"],
+    ids=["unknown_key", "invalid_shuffle"],
 )
 def test_rejects_invalid_configs(flat_config, extra, match):
     with pytest.raises(ValidationError, match=match):
