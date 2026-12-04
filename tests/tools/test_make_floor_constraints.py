@@ -4,6 +4,7 @@ import pytest
 
 from tools.make_floor_constraints import floor_constraint, main
 
+
 # These are meant to test the parser, and do not strictly need to track current deps
 @pytest.mark.parametrize(
     "requirement, expected",
