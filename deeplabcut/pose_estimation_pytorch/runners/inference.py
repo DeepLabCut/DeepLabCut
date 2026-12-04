@@ -273,10 +273,10 @@ class InferenceRunner(Runner, Generic[ModelType], metaclass=ABCMeta):
             if self._exception is None:
                 results.extend(self._extract_results(shelf_writer))
 
-        except BaseException as e:  # catches KeyboardInterrupt, SystemExit, etc.
+        except BaseException:  # catches KeyboardInterrupt, SystemExit, etc.
             # tell producer to quit
             self._stop_event.set()
-            raise e
+            raise
         finally:
             # Wait for preprocessing thread to finish
             if self._preprocessing_thread is not None:

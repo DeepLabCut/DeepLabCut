@@ -21,6 +21,7 @@ This script tests various functionalities in an automatic way.
 It produces nothing of interest scientifically.
 """
 
+import contextlib
 import glob
 import os
 import shutil
@@ -61,7 +62,7 @@ if __name__ == "__main__":
     shutil.copyfile(video[0], output3)
 
     vname = "brief"
-    try:  # you need ffmpeg command line interface
+    with contextlib.suppress(Exception):  # you need ffmpeg command line interface
         subprocess.call(
             [
                 "ffmpeg",
@@ -90,8 +91,6 @@ if __name__ == "__main__":
                 output2,
             ]
         )
-    except Exception:
-        pass
 
     """
     # copying demo video from reaching data set and create two "views":

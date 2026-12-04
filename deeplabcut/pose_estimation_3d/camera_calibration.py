@@ -9,6 +9,7 @@
 # Licensed under GNU Lesser General Public License v3.0
 #
 
+import logging
 import pickle
 from pathlib import Path
 
@@ -20,6 +21,8 @@ import numpy as np
 from deeplabcut.core.config import read_config_as_dict
 from deeplabcut.utils import auxiliaryfunctions, auxiliaryfunctions_3d
 from deeplabcut.utils.matplotlib_utils import silence_axes_logger
+
+logger = logging.getLogger(__name__)
 
 silence_axes_logger()
 
@@ -98,7 +101,7 @@ def calibrate_cameras(
         for i in range(len(cam_names)):
             cfg_3d[str("shuffle_" + cam_names[i])] = cfg_3d.pop(str("shuffle_camera-" + str(i + 1)))
     except Exception:
-        pass
+        logger.debug("Could not rename the camera entries of the 3D config.", exc_info=True)
 
     project_path = cfg_3d["project_path"]
     projconfigfile = str(Path(project_path) / "config.yaml")

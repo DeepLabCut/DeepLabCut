@@ -110,8 +110,8 @@ class VideoProcessor(ABC):
                     self.sh = sh
                 self.svid = self.create_video()
 
-        except Exception as ex:
-            logger.exception("VideoProcessor initialization failed: %s", ex)
+        except Exception:
+            logger.exception("VideoProcessor initialization failed.")
 
         if fps is not None:  # Overwrite the video's FPS
             # NOTE @C-Achard 2026-06-09 improving checks here might break old API

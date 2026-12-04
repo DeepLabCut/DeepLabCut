@@ -116,8 +116,8 @@ def loadcache(cache=CACHE, on_missing: Literal["raise", "ignore"] = "ignore") ->
     with Path(cache).open() as fh:
         try:
             data = json.load(fh)
-        except json.decoder.JSONDecodeError as e:
+        except json.decoder.JSONDecodeError:
             if on_missing == "raise":
-                raise e
+                raise
             return ResultCollection()
     return ResultCollection.fromdicts(data)

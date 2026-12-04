@@ -192,9 +192,9 @@ def train(
 
     logger.info(f"Using {len(train_dataset)} images and {len(valid_dataset)} for testing")
     if task == task.DETECT:
-        logger.info("\nStarting object detector training...\n" + (50 * "-"))
+        logger.info(f"\nStarting object detector training...\n{50 * '-'}")
     else:
-        logger.info("\nStarting pose model training...\n" + (50 * "-"))
+        logger.info(f"\nStarting pose model training...\n{50 * '-'}")
 
     runner.fit(
         train_dataloader,

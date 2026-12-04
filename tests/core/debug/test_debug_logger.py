@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import logging
 from uuid import uuid4
 
@@ -41,10 +42,8 @@ def clean_logger(logger_name: str):
 
     for handler in list(logger.handlers):
         logger.removeHandler(handler)
-        try:
+        with contextlib.suppress(Exception):
             handler.close()
-        except Exception:
-            pass
 
     for handler in old_handlers:
         logger.addHandler(handler)
