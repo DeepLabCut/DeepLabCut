@@ -23,7 +23,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from deeplabcut.modelzoo.utils import get_super_animal_project_cfg
+from deeplabcut.modelzoo.utils import get_super_animal_project_cfg, get_super_animal_scorer
 from deeplabcut.modelzoo.video_inference import video_inference_superanimal
 from deeplabcut.pose_estimation_pytorch.modelzoo.inference import _video_inference_superanimal
 from deeplabcut.pose_estimation_pytorch.modelzoo.mouselite import (
@@ -108,6 +108,20 @@ def test_unsupported_options_raise_before_loading_the_model(kwargs, error):
     kwargs = {"superanimal_name": MOUSELITE_SUPERANIMAL, **kwargs}
     with pytest.raises(error):
         ml_inference._video_inference_mouselite("video.mp4", max_individuals=1, pcutoff=0.1, **kwargs)
+
+
+@pytest.mark.unittest
+@pytest.mark.parametrize(
+    "checkpoint, scorer",
+    [
+        (None, "superanimal_topviewmouse_mouselite"),
+        ("runs/checkpoint_best_total.pth", "superanimal_topviewmouse_mouselite_checkpoint_best_total"),
+        ("ckpt.v2.pth", "superanimal_topviewmouse_mouselite_ckpt.v2"),
+    ],
+)
+def test_scorer_names_mouselite_and_the_custom_checkpoint(checkpoint, scorer):
+    model_path = ml_inference.mouselite_scorer_path(checkpoint)
+    assert get_super_animal_scorer(MOUSELITE_SUPERANIMAL, model_path, None) == scorer
 
 
 @pytest.mark.unittest

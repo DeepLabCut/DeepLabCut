@@ -35,6 +35,14 @@ def build_mouselite_model_cfg(max_individuals: int) -> dict:
     }
 
 
+def mouselite_scorer_path(checkpoint: str | Path | None) -> str | Path:
+    """The path that names the scorer: ``mouselite``, or ``mouselite_<stem>`` for a custom checkpoint."""
+    if checkpoint is None:
+        return MOUSELITE_MODEL_NAME
+    checkpoint = Path(checkpoint)
+    return checkpoint.with_name(f"{MOUSELITE_MODEL_NAME}_{checkpoint.name}")
+
+
 def _video_inference_mouselite(
     videos: str | list,
     superanimal_name: str,
@@ -86,7 +94,7 @@ def _video_inference_mouselite(
         videos,
         superanimal_name,
         model_cfg=model_cfg,
-        model_snapshot_path=customized_pose_checkpoint or MOUSELITE_MODEL_NAME,
+        model_snapshot_path=mouselite_scorer_path(customized_pose_checkpoint),
         detector_snapshot_path=None,
         max_individuals=max_individuals,
         pcutoff=pcutoff,
