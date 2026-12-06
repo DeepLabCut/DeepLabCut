@@ -207,6 +207,11 @@ def build_tracklets(
     unique_bodyparts: list | None = None,
     identity_only: bool = False,
 ) -> dict:
+    # Assemblies hold the multi-animal bodyparts in the order they appear in `joints`
+    unique = set(unique_bodyparts or [])
+    multi_bpts = [bpt for bpt in joints if bpt not in unique]
+    ignored = set(ignore_bodyparts or [])
+    keep_inds = [i for i, bpt in enumerate(multi_bpts) if bpt not in ignored]
 
     if track_method == "box":
         mot_tracker = trackingutils.SORTBox(
@@ -216,7 +221,7 @@ def build_tracklets(
         )
     elif track_method == "skeleton":
         mot_tracker = trackingutils.SORTSkeleton(
-            len(joints),
+            len(keep_inds),
             inference_cfg["max_age"],
             inference_cfg["min_hits"],
             inference_cfg.get("oks_threshold", 0.5),
@@ -256,9 +261,6 @@ def build_tracklets(
             assembly[assembly[..., 2] < pcutoff] = np.nan
             tracklets[0][index] = assembly
     else:
-        multi_bpts = list(set(joints).difference(unique_bodyparts or []))
-        keep = set(multi_bpts).difference(ignore_bodyparts or [])
-        keep_inds = sorted(multi_bpts.index(bpt) for bpt in keep)
         key_width = frame_key_width(num_frames)
         for index in tqdm(range(num_frames)):
             assemblies = assemblies_data.get(index)
