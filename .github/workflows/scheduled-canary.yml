@@ -47,6 +47,7 @@ jobs:
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       issues: write
     steps:
       - name: Open or update tracking issue
@@ -55,12 +56,27 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          set -euo pipefail
           title="Scheduled canary lane is failing"
-          body="The scheduled canary run failed: $RUN_URL"
-          number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
-            --jq "map(select(.title == \"$title\")) | .[0].number // empty")
-          if [ -n "$number" ]; then
-            gh issue comment "$number" --body "$body"
+          label="scheduled canary"
+          gh label create "$label" --color B60205 \
+            --description "Tracking issue for the scheduled canary lane" 2>/dev/null || true
+
+          # "Canary (dev) / ... / build (<cell id>, ...)".
+          failed=$(gh run view "$GITHUB_RUN_ID" --json jobs --jq \
+            '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled")
+              | "| \(.name) | \(.conclusion) |"') \
+            || failed="| (could not list jobs, see the run) | |"
+          summary=$(printf '%s\n' "| Job | Result |" "| --- | --- |" "$failed")
+
+          existing=$(gh issue list --state open --label "$label" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$(printf '%s\n' \
+              "Still failing: [run $GITHUB_RUN_ID]($RUN_URL)" "" "$summary")"
           else
-            gh issue create --title "$title" --body "$body" --label CI
+            gh issue create --title "$title" --label "$label" --label CI --body "$(printf '%s\n' \
+              "Scheduled canary run failed: [run $GITHUB_RUN_ID]($RUN_URL)" "" "$summary" "" \
+              "The canary lane tests against dependency versions other than the locked ones, so a failure can be linked to an upstream release." "" \
+              "To rerun a fix: Actions -> Scheduled canary lane -> Run workflow, with *ref* set to the correct branch." "" \
+              "Close this issue once fixed; subsequent failures will be added as comments below.")"
           fi
