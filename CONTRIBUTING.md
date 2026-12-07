@@ -82,6 +82,8 @@ Whenever you commit, `pre-commit` will run the configured checks.
 
 Please run `pre-commit` before opening a pull request. This helps catch formatting, import ordering, whitespace, YAML, and other common issues early and accelerates code review greatly.
 
+Report warnings and errors through a module logger, `logger = logging.getLogger(__name__)`, rather than `print` or the root logger: this lets them reach the GUI's log and the debug report consistently. Leave logging configuration (handlers, levels) to the application.
+
 ## Tests
 
 Pull requests are validated in CI, and contributors are encouraged to run tests locally using:

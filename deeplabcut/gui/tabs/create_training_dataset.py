@@ -678,7 +678,7 @@ class WeightInitializationSelector(QtWidgets.QWidget):
                 with_decoder=self.with_decoder,
                 memory_replay=self.memory_replay,
             )
-        except ValueError as err:
+        except ValueError:
             QtWidgets.QMessageBox.critical(
                 self,
                 "Error",
@@ -689,7 +689,7 @@ class WeightInitializationSelector(QtWidgets.QWidget):
                     "by adding it to your project's configuration file manually."
                 ),
             )
-            raise err
+            raise
 
         return weight_init
 

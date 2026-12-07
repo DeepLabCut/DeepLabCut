@@ -421,7 +421,7 @@ class AnalyzeVideos(DefaultTab):
                     plot_figures |= self._run_postprocessing_for_group(options, videotype, videos)
                 except Exception as e:
                     exc = f"Error analyzing videos {videos} with extension {videotype}: {e}"
-                    self.root.logger.error(exc, exc_info=True)
+                    self.root.logger.exception(exc)
                     raise RuntimeError(exc) from e
 
             # Run CSV conversion once per unique folder, after all batches
@@ -495,7 +495,7 @@ class AnalyzeVideos(DefaultTab):
             dialog = TrajectoryPlotsDialog(plot_figures, parent=self)
             dialog.show()
         except Exception as error:
-            self.root.logger.error("Failed to display trajectory plots.", exc_info=True)
+            self.root.logger.exception("Failed to display trajectory plots.")
             self.root.show_task_error(error)
 
     def analyze_videos(self):

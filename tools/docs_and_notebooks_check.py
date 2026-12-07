@@ -76,6 +76,7 @@ Notes for CI
 from __future__ import annotations
 
 import argparse
+import contextlib
 import fnmatch
 import json
 import os
@@ -443,10 +444,8 @@ def _parse_git_iso_date(out: str) -> date | None:
     if not out:
         return None
 
-    try:
+    with contextlib.suppress(ValueError):
         return date.fromisoformat(out)
-    except Exception:
-        pass
 
     try:
         if out.endswith("Z"):
@@ -1341,13 +1340,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     emit_summary = not getattr(args, "no_step_summary", False)
     step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if emit_summary and step_summary and md_path.exists():
-        try:
+        # The job summary is optional; a failure to write it must not fail the check
+        with contextlib.suppress(Exception):
             content = md_path.read_text(encoding="utf-8")
             # snippet = "\n".join(content.splitlines()[:220]) + "\n"
             snippet = "\n".join(content.splitlines()[:]) + "\n"
             Path(step_summary).write_text(snippet, encoding="utf-8")
-        except Exception:
-            pass
 
     scan_errors = collect_scan_issues(records, target="errors")
     if scan_errors:

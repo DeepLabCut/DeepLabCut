@@ -36,6 +36,7 @@ functionality.
 - Preserve optional dependency boundaries. Do not assume that a GUI,
   TensorFlow, CUDA, a GPU, or a display is available.
 - Avoid heavy or backend-specific imports at package import time.
+- Report problems through a module logger (`logger = logging.getLogger(__name__)`) at WARNING or ERROR, not with `print` or the root logger, so they reach the GUI's log and the debug report. Library code must not configure logging (handlers, levels, `basicConfig`).
 - Do not unexpectedly overwrite or destructively modify user-authored data. Preserve existing safeguards, backups, and explicit overwrite controls.
 - Never fabricate scientific outputs or benchmark results. Clearly identify
   synthetic test data as synthetic.
