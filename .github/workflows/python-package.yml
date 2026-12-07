@@ -94,18 +94,18 @@ jobs:
     # input so callers / workflow_dispatch can apply one override to every cell.
     env:
       PIP_OVERRIDES: ${{ matrix.pip_overrides || inputs.pip_overrides || '' }}
-    # Cancel outdated runs on the same OS and Python version when new commits are pushed
-    # Only cancels on PRs.
-    # Use a stable concurrency key only when one is explicitly provided
-    # (e.g. PR/workflow_call/manual dedupe). Otherwise fall back to github.run_id
-    # so pushes to main never cancel each other.
+    # Cancel outdated runs on the same OS and Python version.
+    # Use the stable concurrency key only on manual dispatch (of this workflow or
+    # of a caller): a called workflow sees its caller's github.event_name, so
+    # PR, push and schedule runs fall back to github.run_id, and pushes to main
+    # never cancel each other. PR runs are deduplicated by the caller's own
+    # concurrency group (intelligent-testing.yml).
     # Use matrix.id (not full pip_overrides) so canary cells that share os/python
     # do not cancel each other.
     concurrency:
       group: >-
         tests-${{ github.workflow }}-
-        ${{ github.event_name == 'workflow_call' && inputs.concurrency_key
-            || github.event_name == 'workflow_dispatch' && inputs.concurrency_key
+        ${{ github.event_name == 'workflow_dispatch' && inputs.concurrency_key
             || github.run_id }}-
         ${{ matrix.os }}-${{ matrix.python-version }}
         ${{ matrix.id && format('-{0}', matrix.id) || '' }}
