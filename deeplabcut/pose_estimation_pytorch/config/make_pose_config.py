@@ -24,6 +24,7 @@ from deeplabcut.pose_estimation_pytorch.config.enums import DetectorType, NetTyp
 from deeplabcut.pose_estimation_pytorch.config.inference import InferenceConfig
 from deeplabcut.pose_estimation_pytorch.config.metadata import PoseMetadata
 from deeplabcut.pose_estimation_pytorch.config.paf_parameters import PAFParameters
+from deeplabcut.pose_estimation_pytorch.config.pose import DetectorConfig, PoseConfig
 from deeplabcut.pose_estimation_pytorch.config.utils import (
     get_config_folder_path,
     load_backbones,
@@ -33,9 +34,155 @@ from deeplabcut.pose_estimation_pytorch.config.utils import (
 from deeplabcut.pose_estimation_pytorch.task import Task
 
 if TYPE_CHECKING:
-    from deeplabcut.pose_estimation_pytorch.config import DetectorConfig, PoseConfig, TestConfig
+    from deeplabcut.pose_estimation_pytorch.config import TestConfig
 
 logger = logging.getLogger(__name__)
+
+
+def build_pose_config(
+    project_config: ProjectConfig | dict | Path | str,
+    pose_config_path: str | Path,
+    *,
+    top_down: bool,
+    multi_animal: bool | None = None,
+    net_type: NetType | str | None = None,
+    detector_type: DetectorType | str | None = None,
+    weight_init: WeightInitialization | dict | Path | str | None = None,
+    ctd_conditions: int | str | Path | tuple[int, str] | tuple[int, int] | None = None,
+    save: bool = False,
+) -> PoseConfig:
+    """Build a typed PoseConfig for a project
+
+    Args:
+        project_config (ProjectConfig | dict | Path | str): The project configuration.
+        pose_config_path (str | Path): The path to the pose configuration.
+        top_down (bool): Whether to use a top-down backbone.
+        net_type (NetType | str | None, optional): The network architecture type (without 'top_down_' prefix).
+            If None, the default net type from the project config will be used.
+        detector_type (DetectorType | str | None, optional): The detector architecture. Required for td models.
+        weight_init (WeightInitialization | None, optional): The weight initialization object or path.
+        ctd_conditions (int | str | Path | tuple[int, str] | tuple[int, int] | None, optional):
+            The conditional top-down conditions. Only required for CTD models.
+            A predictions file path is evaluation-only; shuffle refs work for
+            both evaluation and live analyze.
+        save (bool, optional): Whether to save the pose configuration.
+
+    Note:
+        For generic backbone models, ``method`` is resolved from ``top_down``. For non-backbone models,
+        the ``top_down`` is ignored and ``method`` is resolved from the default config.
+    """
+    # Normalize input parameters + set defaults if not provided
+    project_config = ProjectConfig.from_any(project_config)
+    if multi_animal is None:
+        multi_animal = project_config.multianimalproject
+    net_type, task = resolve_net_type_and_task(
+        net_type,
+        default=project_config.default_net_type,
+        top_down=top_down,
+    )
+    if detector_type is not None:
+        detector_type = DetectorType(detector_type)
+    if weight_init is not None:
+        weight_init = WeightInitialization.from_any(weight_init)
+
+    # Build related configurations (PoseMetadata, PAFParameters, DetectorConfig)
+    metadata = PoseMetadata.build(project_config, pose_config_path=pose_config_path)
+    paf_parameters = None
+    detector_config = None
+    if task == Task.BOTTOM_UP and multi_animal:
+        paf_parameters = build_paf_parameters(project_config)
+    elif task == Task.TOP_DOWN:
+        detector_config = build_detector_config(metadata.num_individuals, detector_type)
+
+    # Build the pose model config
+    defaults: dict = build_pose_config_defaults(
+        net_type=net_type,
+        metadata=metadata,
+        paf_parameters=paf_parameters,
+        weight_init=weight_init,
+        task=task,
+        multi_animal=multi_animal,
+        detector_config=detector_config,
+        ctd_conditions=ctd_conditions,
+    )
+    pose_config = PoseConfig.from_dict(defaults)
+
+    # Save if needed
+    if save:
+        pose_config.to_yaml(pose_config_path, overwrite=True)
+
+    return pose_config
+
+
+def build_detector_config(
+    num_individuals: int,
+    detector_type: DetectorType | None = None,
+) -> DetectorConfig:
+    """Build the detector config of a top-down model.
+
+    Args:
+        num_individuals: the maximum number of individuals the detector should detect
+        detector_type: the type of detector to use (if None, uses ``ssdlite``)
+    """
+    if detector_type is None:
+        detector_type = DetectorType.SSDLITE
+
+    return DetectorConfig.from_dict(
+        build_detector_config_defaults(
+            num_individuals=num_individuals,
+            detector_type=detector_type,
+        )
+    )
+
+
+def build_paf_parameters(
+    project_config: ProjectConfig | dict | Path | str,
+    *,
+    bodyparts: list[str] | None = None,
+    num_limbs_threshold: int = 105,
+    paf_graph_degree: int = 6,
+) -> PAFParameters:
+    """Build the part affinity field parameters for a project.
+
+    Args:
+        project_config: the project configuration
+        bodyparts: the bodyparts to connect (defaults to the project's bodyparts)
+        num_limbs_threshold: the number of limbs from which the graph is pruned
+        paf_graph_degree: the average node degree of a pruned graph
+    """
+    # Normalize ProjectConfig + set defaults if not provided
+    project_config = ProjectConfig.from_any(project_config)
+    if bodyparts is None:
+        bodyparts = project_config.bodyparts_list
+
+    return PAFParameters.from_dict(get_paf_parameters(project_config, bodyparts, num_limbs_threshold, paf_graph_degree))
+
+
+def get_paf_parameters(
+    project_config: dict,
+    bodyparts: list[str],
+    num_limbs_threshold: int = 105,
+    paf_graph_degree: int = 6,
+) -> dict:
+    """Gets values for PAF parameters from the project configuration."""
+    from deeplabcut.utils import auxfun_multianimal
+
+    paf_graph = [[i, j] for i in range(len(bodyparts)) for j in range(i + 1, len(bodyparts))]
+    num_limbs = len(paf_graph)
+    # If the graph is unnecessarily large (with 15+ keypoints by default),
+    # we randomly prune it to a size guaranteeing an average node degree of 6;
+    # see Suppl. Fig S9c in Lauer et al., 2022.
+    if num_limbs >= num_limbs_threshold:
+        paf_graph = auxfun_multianimal.prune_paf_graph(
+            paf_graph,
+            average_degree=paf_graph_degree,
+        )
+        num_limbs = len(paf_graph)
+    return {
+        "paf_graph": paf_graph,
+        "num_limbs": num_limbs,
+        "paf_edges_to_keep": project_config.get("paf_best", list(range(num_limbs))),
+    }
 
 
 @deprecated(replacement="pose_estimation_pytorch.config.TestConfig.build", since="3.0.1")

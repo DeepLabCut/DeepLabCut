@@ -22,7 +22,7 @@ from ruamel.yaml.scalarstring import SingleQuotedScalarString as SQS
 import deeplabcut.pose_estimation_pytorch.apis.export as export
 from deeplabcut.core.config import ProjectConfig
 from deeplabcut.pose_estimation_pytorch import Task
-from deeplabcut.pose_estimation_pytorch.config.pose import PoseConfig
+from deeplabcut.pose_estimation_pytorch.config import PoseConfig
 from deeplabcut.pose_estimation_pytorch.runners.snapshots import Snapshot
 
 

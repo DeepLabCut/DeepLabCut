@@ -15,6 +15,8 @@ from __future__ import annotations
 import copy
 from pathlib import Path
 
+from dlccore.config.pose.enums import NetType
+
 from deeplabcut.core.config import ensure_plain_config, read_config_as_dict
 from deeplabcut.core.deprecation import deprecated
 from deeplabcut.utils import auxiliaryfunctions
@@ -271,3 +273,29 @@ def is_model_cond_top_down(net_type: str) -> bool:
 def available_detectors() -> list[str]:
     """Returns: all the possible detectors that can be used"""
     return load_detectors(get_config_folder_path())
+
+
+def is_backbone(net_type: NetType) -> bool:
+    """Returns: whether ``net_type`` is a backbone, i.e. has a default configuration
+    in the backbones/ folder (and so can be used for top-down models)."""
+    return net_type.value in load_backbones(get_config_folder_path())
+
+
+def net_type_alias(net_type: NetType, *, top_down: bool = False) -> str:
+    """Returns: the user-facing name of a net type, e.g. ``top_down_resnet_50`` for
+    a backbone used in a top-down model."""
+    if top_down and is_backbone(net_type):
+        return f"top_down_{net_type.value}"
+    return net_type.value
+
+
+def available_net_type_aliases() -> list[str]:
+    """Returns: all selectable model names, for the GUI, docs and
+    ``create_training_dataset``."""
+    backbones = set(load_backbones(get_config_folder_path()))
+    labels: list[str] = []
+    for net_type in NetType:
+        labels.append(net_type.value)
+        if net_type.value in backbones:
+            labels.append(f"top_down_{net_type.value}")
+    return sorted(labels)

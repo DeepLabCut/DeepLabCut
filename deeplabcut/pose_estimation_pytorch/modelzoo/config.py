@@ -13,12 +13,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from deeplabcut.pose_estimation_pytorch.config.pose import PoseConfig
-    from deeplabcut.pose_estimation_pytorch.runners.inference import InferenceConfig
-
 
 import deeplabcut.pose_estimation_pytorch.config.utils as config_utils
 import deeplabcut.utils.auxiliaryfunctions as af
@@ -30,12 +24,93 @@ from deeplabcut.core.config import (
 from deeplabcut.core.deprecation import deprecated
 from deeplabcut.core.engine import Engine
 from deeplabcut.core.weight_init import WeightInitialization
+from deeplabcut.pose_estimation_pytorch.config.inference import InferenceConfig
 from deeplabcut.pose_estimation_pytorch.config.metadata import PoseMetadata
+from deeplabcut.pose_estimation_pytorch.config.pose import PoseConfig
 from deeplabcut.pose_estimation_pytorch.modelzoo.utils import (
     get_super_animal_model_config_path,
     get_super_animal_project_config_path,
 )
 from deeplabcut.pose_estimation_pytorch.task import Task
+
+
+def build_superanimal_pose_metadata(super_animal: str, model_name: str, max_individuals: int) -> PoseMetadata:
+    """Build the metadata of a SuperAnimal model's pose config."""
+    return PoseMetadata.from_dict(
+        build_superanimal_metadata(
+            super_animal=super_animal,
+            model_name=model_name,
+            max_individuals=max_individuals,
+        )
+    )
+
+
+def build_superanimal_inference_pose_config(
+    super_animal: str,
+    *,
+    model_name: str,
+    detector_name: str | None = None,
+    max_individuals: int = 30,
+    device: str | None = None,
+) -> PoseConfig:
+    """Build the pose config to run inference with a SuperAnimal model."""
+    metadata = build_superanimal_pose_metadata(
+        super_animal=super_animal, model_name=model_name, max_individuals=max_individuals
+    )
+    return PoseConfig.from_dict(
+        build_superanimal_inference_config(
+            super_animal=super_animal,
+            model_name=model_name,
+            detector_name=detector_name,
+            metadata=metadata,
+            device=device,
+        )
+    )
+
+
+def build_superanimal_finetune_pose_config(
+    project_config: ProjectConfig | dict | Path | str,
+    *,
+    model_name: str,
+    detector_name: str | None,
+    pose_config_path: str | Path,
+    weight_init: WeightInitialization,
+    inference_config: InferenceConfig | dict | Path | str | None = None,
+    save: bool = False,
+) -> PoseConfig:
+    """Build the pose config to fine-tune a SuperAnimal model on a project."""
+    # Normalize input parameters + build related configurations
+    project_config = ProjectConfig.from_any(project_config)
+    if inference_config is None:
+        inference_config = InferenceConfig()
+    else:
+        inference_config = InferenceConfig.from_any(inference_config)
+    metadata = PoseMetadata.build(project_config, pose_config_path=pose_config_path)
+
+    # Input validation
+    if weight_init.dataset is None:
+        raise ValueError("`WeightInitialization.dataset` is required for fine-tuning SuperAnimal models.")
+
+    if not weight_init.with_decoder:
+        raise ValueError(
+            "`weight_init.with_decoder=True` is required for fine-tuning SuperAnimal models."
+            "Please set `with_decoder=True` to fine-tune a model, or create a transfer learning config instead."
+        )
+
+    # Build the pose configuration
+    pose_config = PoseConfig.from_dict(
+        build_superanimal_finetune_config(
+            weight_init,
+            metadata,
+            model_name,
+            detector_name,
+            inference_config=inference_config,
+        )
+    )
+
+    if save:
+        pose_config.to_yaml(metadata.pose_config_path, overwrite=True)
+    return pose_config
 
 
 def build_superanimal_metadata(super_animal: str, model_name: str, max_individuals: int) -> dict:

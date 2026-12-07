@@ -8,6 +8,44 @@
 #
 # Licensed under GNU Lesser General Public License v3.0
 #
+import sys
+
+from dlccore.config.pose import (
+    ctd_conditions,
+    data,
+    enums,
+    inference,
+    logger,
+    metadata,
+    model,
+    paf_parameters,
+    pose,
+    runner,
+    training,
+)
+
+# The pytorch_config.yaml schema lives in dlccore. Alias the moved modules under their
+# old paths, so imports and patches of e.g.
+# `deeplabcut.pose_estimation_pytorch.config.pose` reach dlccore directly.
+sys.modules.update(
+    {
+        f"{__name__}.ctd_conditions": ctd_conditions,
+        f"{__name__}.data": data,
+        f"{__name__}.enums": enums,
+        f"{__name__}.inference": inference,
+        f"{__name__}.logger": logger,
+        f"{__name__}.metadata": metadata,
+        f"{__name__}.model": model,
+        f"{__name__}.paf_parameters": paf_parameters,
+        f"{__name__}.pose": pose,
+        f"{__name__}.runner": runner,
+        f"{__name__}.training": training,
+    }
+)
+
+# Released builder names, attached to dlccore's classes as deprecated shims
+import deeplabcut.pose_estimation_pytorch.config._deprecated  # noqa: E402, F401
+
 # For backwards compatibility
 from deeplabcut.core.config import (
     pretty_print,

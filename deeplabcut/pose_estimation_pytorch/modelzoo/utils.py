@@ -17,11 +17,13 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from deeplabcut.pose_estimation_pytorch.config.pose import PoseConfig
 
+import numpy as np
 import torch
 from dlclibrary import download_huggingface_model
 
 import deeplabcut.pose_estimation_pytorch.config.utils as config_utils
 from deeplabcut.core.deprecation import deprecated
+from deeplabcut.core.weight_init import WeightInitialization
 from deeplabcut.utils import auxiliaryfunctions
 
 # COCO category ID for the "person" class.
@@ -90,6 +92,32 @@ def get_super_animal_snapshot_path(
         download_super_animal_snapshot(dataset, model_name)
 
     return model_path
+
+
+def weight_init_from_legacy_dict(data: dict) -> WeightInitialization:
+    """Reads a weight initialization written before DeepLabCut 3.0.0rc5.
+
+    Such a ``weight_init`` has no ``snapshot_path``: it names a SuperAnimal dataset,
+    whose HRNet-w32 and Faster R-CNN snapshots are used.
+    """
+    conversion_array = data.get("conversion_array")
+    if conversion_array is not None:
+        conversion_array = np.array(conversion_array, dtype=int)
+
+    return WeightInitialization(
+        snapshot_path=get_super_animal_snapshot_path(
+            dataset=data["dataset"],
+            model_name="hrnet_w32",
+        ),
+        detector_snapshot_path=get_super_animal_snapshot_path(
+            dataset=data["dataset"],
+            model_name="fasterrcnn_resnet50_fpn_v2",
+        ),
+        with_decoder=data["with_decoder"],
+        memory_replay=data["memory_replay"],
+        conversion_array=conversion_array,
+        bodyparts=data.get("bodyparts"),
+    )
 
 
 @deprecated(replacement="PoseConfig.build_for_superanimal_inference", since="3.0.1")

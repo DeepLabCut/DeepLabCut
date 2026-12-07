@@ -19,7 +19,7 @@ import pytest
 
 from deeplabcut.core.config import ProjectConfig
 from deeplabcut.pose_estimation_pytorch.apis.videos import _generate_metadata
-from deeplabcut.pose_estimation_pytorch.config.pose import PoseConfig
+from deeplabcut.pose_estimation_pytorch.config import PoseConfig
 
 
 class _NoGlobalsUnpickler(pickle.Unpickler):

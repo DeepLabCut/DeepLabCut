@@ -21,7 +21,7 @@ import pytest
 import torch
 
 import deeplabcut.pose_estimation_pytorch.runners.inference as inference
-from deeplabcut.pose_estimation_pytorch.config.inference import InferenceConfig, MultithreadingConfig
+from deeplabcut.pose_estimation_pytorch.config import InferenceConfig, MultithreadingConfig
 
 
 def _reload_with_env(env_value: str | None):

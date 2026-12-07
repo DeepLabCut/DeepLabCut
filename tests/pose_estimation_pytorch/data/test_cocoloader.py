@@ -19,7 +19,7 @@ import pytest
 from PIL import Image
 
 from deeplabcut.core.config import ProjectConfig
-from deeplabcut.pose_estimation_pytorch.config.pose import PoseConfig
+from deeplabcut.pose_estimation_pytorch.config import PoseConfig
 from deeplabcut.pose_estimation_pytorch.data.cocoloader import COCOLoader
 
 BODYPARTS = ["nose", "tail"]

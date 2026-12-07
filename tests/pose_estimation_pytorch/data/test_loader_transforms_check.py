@@ -22,7 +22,8 @@ from pathlib import Path
 import pytest
 
 from deeplabcut.core.config import read_config_as_dict
-from deeplabcut.pose_estimation_pytorch.config import DataTransformationConfig, PoseConfig
+from deeplabcut.pose_estimation_pytorch.config import DataTransformationConfig
+from deeplabcut.pose_estimation_pytorch.config.make_pose_config import build_pose_config
 from deeplabcut.pose_estimation_pytorch.data.base import Loader
 from deeplabcut.pose_estimation_pytorch.data.transforms import build_transforms
 
@@ -44,7 +45,7 @@ def _pose_config(tmp_path: Path, *, top_down: bool = False):
     project = read_config_as_dict(FIXTURES_DIR / "multianimal_project_v0.yaml")
     project["project_path"] = str(tmp_path)
     project["uniquebodyparts"] = []
-    return PoseConfig.build(project, tmp_path / "pytorch_config.yaml", top_down=top_down, net_type="resnet_50")
+    return build_pose_config(project, tmp_path / "pytorch_config.yaml", top_down=top_down, net_type="resnet_50")
 
 
 def test_a_loader_accepts_buildable_augmentations(tmp_path: Path):
@@ -102,3 +103,10 @@ def test_updating_with_unbuildable_augmentations_refuses_to_save(tmp_path: Path)
     with pytest.raises(ValueError, match="Could not build transforms"):
         loader.update_model_cfg({"data.train.affine": UNBUILDABLE["affine"]})
     assert loader.model_config_path.read_text() == saved
+
+
+def test_an_unbuildable_augmentation_is_accepted_by_the_schema(tmp_path: Path):
+    """The check moved out of the schema: assigning to a loaded config does not raise."""
+    pose_config = _pose_config(tmp_path)
+    pose_config.data.train = UNBUILDABLE
+    assert pose_config.data.train.affine == UNBUILDABLE["affine"]
