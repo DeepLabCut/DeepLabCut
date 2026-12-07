@@ -23,6 +23,7 @@ import deeplabcut.pose_estimation_pytorch.apis.export as export
 from deeplabcut.core.config import ProjectConfig
 from deeplabcut.pose_estimation_pytorch import Task
 from deeplabcut.pose_estimation_pytorch.config import PoseConfig
+from deeplabcut.pose_estimation_pytorch.config.make_pose_config import build_pose_config
 from deeplabcut.pose_estimation_pytorch.runners.snapshots import Snapshot
 
 
@@ -33,7 +34,7 @@ def _minimal_pose_config(tmp_path: Path, *, resume_from: str = "/abs/snapshot.pt
         individuals=["mouse"],
         multianimalproject=False,
     )
-    pose_config = PoseConfig.build(
+    pose_config = build_pose_config(
         project_config,
         tmp_path / "pytorch_config.yaml",
         top_down=False,

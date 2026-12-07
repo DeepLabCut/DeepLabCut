@@ -36,6 +36,7 @@ from deeplabcut.pose_estimation_pytorch.apis.utils import (
 )
 from deeplabcut.pose_estimation_pytorch.config.ctd_conditions import ConditionsModelConfig, ConditionsShuffleConfig
 from deeplabcut.pose_estimation_pytorch.config.pose import PoseConfig
+from deeplabcut.pose_estimation_pytorch.data.ctd import resolve_conditions_model_config
 from deeplabcut.pose_estimation_pytorch.modelzoo.utils import (
     COCO_PERSON_CATEGORY_ID,
 )
@@ -309,7 +310,7 @@ def analyze_images(
         ctd_conditions = model_cfg.inference.conditions if ctd_conditions is None else ctd_conditions
         if ctd_conditions is None:
             raise ValueError("CTD conditions are required for image analysis with cond-top-down models")
-        ctd_conditions = ConditionsModelConfig.resolve_from_conditions(ctd_conditions, config=config)
+        ctd_conditions = resolve_conditions_model_config(ctd_conditions, config=config)
 
     # get the snapshots to analyze images with
     snapshot_index, detector_snapshot_index = parse_snapshot_index_for_analysis(

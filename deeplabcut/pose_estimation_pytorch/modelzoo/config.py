@@ -186,7 +186,7 @@ def build_superanimal_finetune_config(
             "SuperAnimal on a subset of your bodyparts, you must specify which "
             "ones in `WeightInitialization.bodyparts`. This should be done "
             "automatically when creating the `weight_init` with "
-            "`WeightInitialization.build`."
+            "`deeplabcut.modelzoo.build_weight_init`."
         )
 
     # load the model configuration
@@ -215,7 +215,10 @@ def build_superanimal_finetune_config(
     return model_cfg
 
 
-@deprecated(replacement="PoseConfig.build_for_superanimal_finetune", since="3.0.1")
+@deprecated(
+    replacement="deeplabcut.pose_estimation_pytorch.modelzoo.config.build_superanimal_finetune_pose_config",
+    since="3.0.1",
+)
 def make_super_animal_finetune_config(
     weight_init: WeightInitialization,
     project_config: dict,
@@ -224,9 +227,7 @@ def make_super_animal_finetune_config(
     detector_name: str | None,
     save: bool = False,
 ) -> PoseConfig:
-    from deeplabcut.pose_estimation_pytorch.config.pose import PoseConfig
-
-    return PoseConfig.build_for_superanimal_finetune(
+    return build_superanimal_finetune_pose_config(
         weight_init=weight_init,
         project_config=project_config,
         pose_config_path=pose_config_path,

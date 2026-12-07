@@ -120,7 +120,10 @@ def weight_init_from_legacy_dict(data: dict) -> WeightInitialization:
     )
 
 
-@deprecated(replacement="PoseConfig.build_for_superanimal_inference", since="3.0.1")
+@deprecated(
+    replacement="deeplabcut.pose_estimation_pytorch.modelzoo.config.build_superanimal_inference_pose_config",
+    since="3.0.1",
+)
 def load_super_animal_config(
     super_animal: str,
     model_name: str,
@@ -128,9 +131,9 @@ def load_super_animal_config(
     max_individuals: int = 30,
     device: str | None = None,
 ) -> "PoseConfig":
-    from deeplabcut.pose_estimation_pytorch.config.pose import PoseConfig
+    from deeplabcut.pose_estimation_pytorch.modelzoo.config import build_superanimal_inference_pose_config
 
-    return PoseConfig.build_for_superanimal_inference(
+    return build_superanimal_inference_pose_config(
         super_animal=super_animal,
         model_name=model_name,
         detector_name=detector_name,

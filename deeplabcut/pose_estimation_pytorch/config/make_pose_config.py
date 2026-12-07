@@ -26,6 +26,7 @@ from deeplabcut.pose_estimation_pytorch.config.metadata import PoseMetadata
 from deeplabcut.pose_estimation_pytorch.config.paf_parameters import PAFParameters
 from deeplabcut.pose_estimation_pytorch.config.pose import DetectorConfig, PoseConfig
 from deeplabcut.pose_estimation_pytorch.config.utils import (
+    available_net_type_aliases,
     get_config_folder_path,
     load_backbones,
     load_base_config,
@@ -196,7 +197,7 @@ def make_pytorch_test_config(
     return TestConfig.build(model_config, test_config_path=test_config_path, save=save)
 
 
-@deprecated(replacement="pose_estimation_pytorch.config.PoseConfig.build", since="3.0.1")
+@deprecated(replacement="pose_estimation_pytorch.config.build_pose_config", since="3.0.1")
 def make_pytorch_pose_config(
     project_config: ProjectConfig | dict | Path | str,
     pose_config_path: str | Path,
@@ -207,9 +208,7 @@ def make_pytorch_pose_config(
     save: bool = False,
     ctd_conditions: int | str | Path | tuple[int, str] | tuple[int, int] | None = None,
 ) -> PoseConfig:
-    from deeplabcut.pose_estimation_pytorch.config import PoseConfig
-
-    return PoseConfig.build(
+    return build_pose_config(
         project_config,
         pose_config_path,
         net_type=net_type,
@@ -454,7 +453,7 @@ def resolve_net_type_and_task(
             net_type, td_prefix = NetType.from_alias(default)
         except ValueError as e:
             raise ValueError(
-                f"Invalid default_net_type in project config: {default}. Must be one of {NetType.available_aliases()}"
+                f"Invalid default_net_type in project config: {default}. Must be one of {available_net_type_aliases()}"
             ) from e
     else:
         net_type, td_prefix = NetType.from_alias(str(net_type))  # fails loudly if invalid
@@ -463,12 +462,12 @@ def resolve_net_type_and_task(
         if top_down:
             logger.warning(
                 "Passed net_type with top_down prefix. Instead use "
-                "PoseConfig.build(..., top_down=True) to specify the task."
+                "build_pose_config(..., top_down=True) to specify the task."
             )
         else:
             raise ValueError(
                 "Passed net_type with top_down prefix. but top_down is False."
-                "Please use only PoseConfig.build(..., top_down=True/False) to specify the task."
+                "Please use only build_pose_config(..., top_down=True/False) to specify the task."
             )
     task = _resolve_task(net_type, top_down=top_down)
     return net_type, task

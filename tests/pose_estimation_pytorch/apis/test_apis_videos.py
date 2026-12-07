@@ -19,7 +19,7 @@ import pytest
 
 from deeplabcut.core.config import ProjectConfig
 from deeplabcut.pose_estimation_pytorch.apis.videos import _generate_metadata
-from deeplabcut.pose_estimation_pytorch.config import PoseConfig
+from deeplabcut.pose_estimation_pytorch.config.make_pose_config import build_pose_config
 
 
 class _NoGlobalsUnpickler(pickle.Unpickler):
@@ -39,7 +39,7 @@ def test_video_metadata_pickles_without_custom_types(tmp_path: Path) -> None:
         individuals=["mouse"],
         multianimalproject=False,
     )
-    pose_config = PoseConfig.build(
+    pose_config = build_pose_config(
         project_config,
         tmp_path / "pytorch_config.yaml",
         top_down=False,
