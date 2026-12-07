@@ -24,6 +24,24 @@ from scipy.stats import truncnorm
 
 
 def build_transforms(augmentations: dict) -> A.BaseCompose:
+    """Builds the augmentation pipeline described by a config's ``data.train`` or
+    ``data.inference`` (or a detector's).
+
+    The config schema accepts any augmentation settings, since checking them needs
+    albumentations: settings that cannot be built are refused here.
+
+    Raises:
+        ValueError: If the augmentations cannot be built.
+    """
+    try:
+        return _compose_transforms(augmentations)
+    except Exception as e:
+        raise ValueError(
+            f"Could not build transforms. Please check your config. Config: {augmentations}; Error: {e}"
+        ) from e
+
+
+def _compose_transforms(augmentations: dict) -> A.BaseCompose:
     transforms = []
 
     if resize_aug := augmentations.get("resize", False):

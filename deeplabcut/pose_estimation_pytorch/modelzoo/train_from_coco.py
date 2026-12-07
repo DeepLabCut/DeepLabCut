@@ -69,7 +69,7 @@ def adaptation_train(
 
     # Save the updated config
     loader.model_cfg.log_changes()
-    loader.model_cfg.to_yaml(loader.model_config_path)
+    loader.save_model_cfg()
 
     pose_task = Task(loader.model_cfg["method"])
     if pose_task == Task.TOP_DOWN and not skip_detector:

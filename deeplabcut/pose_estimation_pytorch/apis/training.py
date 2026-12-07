@@ -332,7 +332,7 @@ def train_network(
 
     # Save the updated config
     loader.model_cfg.log_changes()
-    loader.model_cfg.to_yaml(loader.model_config_path)
+    loader.save_model_cfg()
 
     setup_file_logging(loader.model_folder / "train.txt")
 
