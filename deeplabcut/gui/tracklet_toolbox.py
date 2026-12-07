@@ -8,6 +8,7 @@
 #
 # Licensed under GNU Lesser General Public License v3.0
 #
+import logging
 from pathlib import Path
 from threading import Event
 
@@ -25,6 +26,8 @@ from deeplabcut.gui.utils import move_to_separate_thread
 from deeplabcut.refine_training_dataset.tracklets import TrackletManager
 from deeplabcut.utils.auxfun_videos import VideoReader
 from deeplabcut.utils.auxiliaryfunctions import attempt_to_make_folder
+
+logger = logging.getLogger(__name__)
 
 
 class DraggablePoint:
@@ -295,7 +298,7 @@ class TrackletVisualizer:
         self.nframes = len(self.video)
         # Take into consideration imprecise OpenCV estimation of total number of frames
         if abs(self.nframes - manager.nframes) >= 0.05 * manager.nframes:
-            print("Video duration and data length do not match. Continuing nonetheless...")
+            logger.warning("The video and the tracklet data differ in length; continuing anyway.")
         self.trail_len = trail_len
         self.help_text = ""
         self.draggable = False
@@ -469,7 +472,7 @@ class TrackletVisualizer:
             self.swap_id1 = int(val)
             print("ID 1 set.")
         else:
-            print(f"Invalid ID. Please select a valid ID from the list of individuals: {set(self.manager.tracklet2id)}")
+            logger.warning(f"Invalid ID {val}; choose one of {sorted(self.manager.tracklet2id)}.")
             self.swap_id1 = None
 
     def set_swap_id2(self, val):
@@ -478,7 +481,7 @@ class TrackletVisualizer:
             self.swap_id2 = int(val)
             print("ID 2 set.")
         else:
-            print(f"Invalid ID. Please select a valid ID from the list of individuals: {set(self.manager.tracklet2id)}")
+            logger.warning(f"Invalid ID {val}; choose one of {sorted(self.manager.tracklet2id)}.")
             self.swap_id2 = None
 
     def terminate(self, event):
@@ -863,7 +866,7 @@ class TrackletVisualizer:
                 self.video.set_to_frame(ind)
                 frame = self.video.read_frame()
                 if frame is None:
-                    print("Frame could not be read. Skipping...")
+                    logger.warning(f"Skipping frame {ind} of {self.video.name}: it could not be read.")
                     continue
                 frame = frame.astype(np.ubyte)
                 if self.manager.cfg["cropping"]:

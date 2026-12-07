@@ -34,6 +34,8 @@ from deeplabcut.utils import (
 )
 from deeplabcut.utils.auxfun_videos import VideoReader
 
+logger = logging.getLogger(__name__)
+
 
 def comparevideolistsanddatafolders(config: str | Path):
     """Auxiliary function that compares the folders in labeled-data and the ones listed
@@ -143,7 +145,7 @@ def dropduplicatesinannotatinfiles(config: str | Path):
                 DC.to_csv(folder / ("CollectedData_" + cfg["scorer"] + ".csv"))
 
         except FileNotFoundError:
-            print("Attention:", folder, "does not appear to have labeled data!")
+            logger.warning("%s does not appear to have labeled data.", folder)
 
 
 def dropannotationfileentriesduetodeletedimages(config: str | Path):
@@ -164,7 +166,7 @@ def dropannotationfileentriesduetodeletedimages(config: str | Path):
         try:
             DC = pd.read_hdf(fn)
         except FileNotFoundError:
-            print("Attention:", folder, "does not appear to have labeled data!")
+            logger.warning("%s does not appear to have labeled data.", folder)
             continue
         dropped = False
         for imagename in DC.index:
@@ -197,7 +199,7 @@ def dropimagesduetolackofannotation(config: str | Path):
         try:
             DC = pd.read_hdf(h5file)
         except FileNotFoundError:
-            print("Attention:", folder, "does not appear to have labeled data!")
+            logger.warning("%s does not appear to have labeled data.", folder)
             continue
         conversioncode.guarantee_multiindex_rows(DC)
         annotatedimages = [fn[-1] for fn in DC.index]
@@ -325,7 +327,7 @@ def check_labels(
                 color_by=color_by,
             )
         except FileNotFoundError:
-            print("Attention:", folder, "does not appear to have labeled data!")
+            logger.warning("%s does not appear to have labeled data.", folder)
 
     print("If all the labels are ok, then use the function 'create_training_dataset' to create the training dataset!")
 
@@ -443,7 +445,7 @@ def parse_video_filenames(videos: list[str]) -> list[str]:
     for filename, videos in filename_to_videos.items():
         if len(videos) > 1:
             video_str = "\n  * " + "\n  * ".join(videos)
-            logging.warning(
+            logger.warning(
                 f"Found multiple videos with the same filename (``{filename}``). To "
                 f"avoid issues, please edit your project's `config.yaml` file to have "
                 f"each video added only once.\nDuplicate entries: {video_str}"
@@ -471,7 +473,7 @@ def drop_likelihood_columns(df: pd.DataFrame) -> pd.DataFrame:
 
     likelihood_mask = coord_values == "likelihood"
     if likelihood_mask.any():
-        logging.warning("Detected likelihood columns in annotation data; dropping them.", stacklevel=2)
+        logger.warning("Detected likelihood columns in annotation data; dropping them.", stacklevel=2)
         df = df.drop(columns=df.columns[likelihood_mask])
 
     return df
@@ -495,26 +497,24 @@ def merge_annotateddatasets(cfg, trainingsetfolder_full):
             data = pd.read_hdf(file_path)
             conversioncode.guarantee_multiindex_rows(data)
             if data.columns.levels[0][0] != cfg["scorer"]:
-                print(
-                    f"{file_path} labeled by a different scorer. "
-                    "This data will not be utilized in training dataset creation."
-                    "If you need to merge datasets across scorers, see "
-                    "https://github.com/DeepLabCut/DeepLabCut/wiki/Using-labeled-data-in\
-                        -DeepLabCut-that-was-annotated-elsewhere-(or-merge-across-labelers)"
+                logger.warning(
+                    f"{file_path} was labeled by a different scorer and is not used to create the training dataset. "
+                    "To merge datasets across scorers, see "
+                    "https://deeplabcut.github.io/DeepLabCut/docs/recipes/OtherData.html"
                 )
                 continue
             AnnotationData.append(data)
         except FileNotFoundError:
-            print(file_path, " not found (perhaps not annotated).")
+            logger.warning(f"{file_path} not found (perhaps not annotated).")
 
     if not len(AnnotationData):
-        print(
+        logger.info(
             "Annotation data was not found by splitting video paths (from config['video_sets']). "
             "An alternative route is taken..."
         )
         AnnotationData = conversioncode.merge_windowsannotationdataONlinuxsystem(cfg)
         if not len(AnnotationData):
-            print("No data was found!")
+            logger.error("No labeled data was found.")
             return
 
     AnnotationData = pd.concat(AnnotationData).sort_index()
@@ -536,7 +536,7 @@ def merge_annotateddatasets(cfg, trainingsetfolder_full):
     AnnotationData = drop_likelihood_columns(AnnotationData)
 
     if AnnotationData.empty:
-        logging.warning(
+        logger.warning(
             "The annotated dataframe is empty after reindexing using config. "
             "Hint: are bodyparts correctly listed in the configuration?"
         )
@@ -1070,7 +1070,7 @@ def create_training_dataset(
             elif augmenter_type not in augmenters:
                 # as the default augmenter might not be available for the given engine
                 augmenter_type = default_augmenter
-                logging.info(
+                logger.info(
                     f"Default augmenter {augmenter_type} not available for engine "
                     f"{engine}: using {default_augmenter} instead"
                 )
@@ -1081,7 +1081,7 @@ def create_training_dataset(
                     f"Invalid augmenter type: {augmenter_type} (available: for engine={engine}: {augmenters})"
                 )
 
-            logging.info(f"Switching augmentation to {default_augmenter} for PyTorch")
+            logger.info(f"Switching augmentation to {default_augmenter} for PyTorch")
             augmenter_type = default_augmenter
 
         if posecfg_template:
@@ -1509,62 +1509,59 @@ def create_training_model_comparison(
             stacklevel=2,
         )
 
-    # create log file
-    log_file_name = str(Path(cfg["project_path"]) / "training_model_comparison.log")
-    logger = logging.getLogger("training_model_comparison")
-    if not logger.handlers:
-        logger = logging.getLogger("training_model_comparison")
-        hdlr = logging.FileHandler(log_file_name)
-        formatter = logging.Formatter("%(asctime)s %(levelname)s %(message)s")
-        hdlr.setFormatter(formatter)
-        logger.addHandler(hdlr)
-        logger.setLevel(logging.INFO)
-    else:
-        pass
+    # One handler per call, so each project's comparisons go to that project's file
+    log_file = logging.FileHandler(Path(cfg["project_path"]) / "training_model_comparison.log")
+    log_file.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    comparison_logger = logger.getChild("training_model_comparison")
+    comparison_logger.setLevel(logging.INFO)
+    comparison_logger.addHandler(log_file)
+    try:
+        existing_shuffles = get_existing_shuffle_indices(cfg)
+        if len(existing_shuffles) == 0:
+            largestshuffleindex = 0
+        else:
+            largestshuffleindex = existing_shuffles[-1] + 1
 
-    existing_shuffles = get_existing_shuffle_indices(cfg)
-    if len(existing_shuffles) == 0:
-        largestshuffleindex = 0
-    else:
-        largestshuffleindex = existing_shuffles[-1] + 1
+        shuffle_list = []
+        for shuffle in range(num_shuffles):
+            trainIndices, testIndices = mergeandsplit(cfg, trainindex=trainindex, uniform=True)
+            for idx_net, net in enumerate(net_types):
+                for idx_aug, aug in enumerate(augmenter_types):
+                    get_max_shuffle_idx = (
+                        largestshuffleindex
+                        + idx_aug
+                        + idx_net * len(augmenter_types)
+                        + shuffle * len(augmenter_types) * len(net_types)
+                    )
 
-    shuffle_list = []
-    for shuffle in range(num_shuffles):
-        trainIndices, testIndices = mergeandsplit(cfg, trainindex=trainindex, uniform=True)
-        for idx_net, net in enumerate(net_types):
-            for idx_aug, aug in enumerate(augmenter_types):
-                get_max_shuffle_idx = (
-                    largestshuffleindex
-                    + idx_aug
-                    + idx_net * len(augmenter_types)
-                    + shuffle * len(augmenter_types) * len(net_types)
-                )
+                    shuffle_list.append(get_max_shuffle_idx)
+                    log_info = str(
+                        "Shuffle index:"
+                        + str(get_max_shuffle_idx)
+                        + ", net_type:"
+                        + net
+                        + ", augmenter_type:"
+                        + aug
+                        + ", trainsetindex:"
+                        + str(trainindex)
+                        + ", frozen shuffle ID:"
+                        + str(shuffle)
+                    )
+                    create_training_dataset(
+                        cfg,
+                        Shuffles=[get_max_shuffle_idx],
+                        net_type=net,
+                        trainIndices=[trainIndices],
+                        testIndices=[testIndices],
+                        augmenter_type=aug,
+                        userfeedback=userfeedback,
+                    )
+                    comparison_logger.info(log_info)
 
-                shuffle_list.append(get_max_shuffle_idx)
-                log_info = str(
-                    "Shuffle index:"
-                    + str(get_max_shuffle_idx)
-                    + ", net_type:"
-                    + net
-                    + ", augmenter_type:"
-                    + aug
-                    + ", trainsetindex:"
-                    + str(trainindex)
-                    + ", frozen shuffle ID:"
-                    + str(shuffle)
-                )
-                create_training_dataset(
-                    cfg,
-                    Shuffles=[get_max_shuffle_idx],
-                    net_type=net,
-                    trainIndices=[trainIndices],
-                    testIndices=[testIndices],
-                    augmenter_type=aug,
-                    userfeedback=userfeedback,
-                )
-                logger.info(log_info)
-
-    return shuffle_list
+        return shuffle_list
+    finally:
+        comparison_logger.removeHandler(log_file)
+        log_file.close()
 
 
 def create_training_dataset_from_existing_split(

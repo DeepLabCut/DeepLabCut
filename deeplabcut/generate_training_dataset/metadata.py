@@ -24,6 +24,8 @@ from deeplabcut.core.config import ProjectConfig, get_yaml_dumper, get_yaml_load
 from deeplabcut.core.engine import Engine
 from deeplabcut.utils import auxiliaryfunctions
 
+logger = logging.getLogger(__name__)
+
 
 @dataclass(frozen=True)
 class DataSplit:
@@ -425,7 +427,7 @@ def get_shuffle_engine(
     try:
         shuffle_metadata = metadata.get(trainingsetindex, shuffle)
     except ValueError as e:
-        logging.warning(
+        logger.warning(
             "Could not read shuffle metadata for trainingsetindex=%s, shuffle=%s: %s. "
             "Falling back to detecting the engine from model folders.",
             trainingsetindex,
@@ -448,7 +450,7 @@ def get_shuffle_engine(
 
     engine = list(engines)[0]  # Get any engine from the set
     if len(engines) > 1:
-        logging.warning(
+        logger.warning(
             f"Found multiple engines for trainingsetindex={trainingsetindex}, "
             f"shuffle={shuffle} and modelprefix={modelprefix}. Using engine={engine}. "
             f"To select another engine, please specify it in your API call."

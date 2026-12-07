@@ -18,6 +18,7 @@ https://github.com/DeepLabCut/DeepLabCut/blob/master/AUTHORS
 Licensed under GNU Lesser General Public License v3.0
 """
 
+import logging
 import math
 import pickle
 import random
@@ -31,6 +32,8 @@ import pandas as pd
 
 from deeplabcut.core.trackingutils import TRACK_METHODS
 from deeplabcut.utils import auxiliaryfunctions, conversioncode
+
+logger = logging.getLogger(__name__)
 
 
 def reorder_individuals_in_df(df: pd.DataFrame, order: list) -> pd.DataFrame:
@@ -169,7 +172,7 @@ def getpafgraph(cfg, printnames=True):
             connected.add(bp2)
             partaffinityfield_graph.append([bp1, bp2])
         else:
-            print("Attention, parts do not exist!", link)
+            logger.warning(f"Skipping the skeleton link {link}: at least one of its body parts does not exist.")
 
     if printnames:
         graph2names(cfg, partaffinityfield_graph)
@@ -259,7 +262,7 @@ def convert2_maDLC(config: str | Path, userfeedback=True, forceindividual=None):
 
     if forceindividual is None:
         if len(individuals) == 0:
-            print("At least one individual should exist...")
+            logger.warning("No individual is defined in the config.")
             folders = []
             forceindividual = ""
         else:
@@ -267,7 +270,9 @@ def convert2_maDLC(config: str | Path, userfeedback=True, forceindividual=None):
 
         if forceindividual == "single":  # no specific individual ()
             if len(multianimalbodyparts) > 0:  # there should be an individual name...
-                print("At least one individual should exist beyond 'single', as there are multianimalbodyparts...")
+                logger.warning(
+                    "At least one individual besides 'single' must be defined, as there are multianimalbodyparts."
+                )
                 folders = []
 
     for folder in folders:

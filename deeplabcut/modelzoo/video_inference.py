@@ -537,11 +537,11 @@ def video_inference_superanimal(
 
                 annotations = temp_obj["annotations"]
                 if len(annotations) == 0:
-                    print(f"No valid predictions from {str(video_path)}. Check the quality of the video")
+                    logger.warning(f"No valid predictions from {video_path}; check the quality of the video.")
                     return
 
                 if superanimal_name == "superanimal_humanbody":
-                    print("Warning, with the superanimal_humanbody type, only the pose model is adapted")
+                    logger.warning("With superanimal_humanbody, only the pose model is adapted, not the detector.")
 
                 adaptation_train(
                     project_root=pseudo_dataset_folder,

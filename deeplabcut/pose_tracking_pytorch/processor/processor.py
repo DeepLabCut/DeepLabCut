@@ -74,7 +74,7 @@ def do_dlc_train(
 
     device = default_device(cfg["device"])
 
-    logger = logging.getLogger("transreid.train")
+    logger = logging.getLogger(__name__).getChild("train")
     logger.info("start training")
     _LOCAL_PROCESS_GROUP = None
     if device:
@@ -199,7 +199,7 @@ def do_dlc_train(
 
 def do_dlc_inference(cfg, model, triplet_loss, val_loader, num_query):
     device = default_device(cfg["device"])
-    logger = logging.getLogger("transreid.test")
+    logger = logging.getLogger(__name__).getChild("test")
     logger.info("Enter inferencing")
 
     evaluator = R1_mAP_eval(num_query, max_rank=50, feat_norm=cfg["feat_norm"])
@@ -258,7 +258,7 @@ def do_dlc_inference(cfg, model, triplet_loss, val_loader, num_query):
 
 def do_dlc_pair_inference(cfg, model, val_loader, num_query):
     device = default_device(cfg["device"])
-    logger = logging.getLogger("transreid.test")
+    logger = logging.getLogger(__name__).getChild("test")
     logger.info("Enter inferencing")
 
     evaluator = R1_mAP_eval(num_query, max_rank=50, feat_norm=cfg["feat_norm"])

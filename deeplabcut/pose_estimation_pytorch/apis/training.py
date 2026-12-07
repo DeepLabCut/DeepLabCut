@@ -40,6 +40,8 @@ from deeplabcut.pose_estimation_pytorch.runners.logger import (
 )
 from deeplabcut.pose_estimation_pytorch.task import Task
 
+logger = logging.getLogger(__name__)
+
 
 def train(
     loader: Loader,
@@ -100,10 +102,10 @@ def train(
     if max_snapshots_to_keep is not None:
         run_config["runner"]["snapshots"]["max_snapshots"] = max_snapshots_to_keep
 
-    logger = None
+    run_logger = None
     if logger_config is not None:
-        logger = LOGGER.build({**logger_config, "model": model, "train_folder": loader.model_folder})
-        logger.log_config(run_config)
+        run_logger = LOGGER.build({**logger_config, "model": model, "train_folder": loader.model_folder})
+        run_logger.log_config(run_config)
 
     if device is None:
         device = utils.resolve_device(run_config)
@@ -131,7 +133,7 @@ def train(
         snapshot_path=snapshot_path,
         load_head_weights=load_head_weights,
         single_animal=loader.get_dataset_parameters().max_num_animals == 1,
-        logger=logger,
+        logger=run_logger,
     )
 
     if transform is None:
@@ -139,9 +141,9 @@ def train(
     if inference_transform is None:
         inference_transform = build_transforms(run_config["data"]["inference"])
 
-    logging.info("Data Transforms:")
-    logging.info(f"  Training:   {transform}")
-    logging.info(f"  Validation: {inference_transform}")
+    logger.info("Data Transforms:")
+    logger.info(f"  Training:   {transform}")
+    logger.info(f"  Validation: {inference_transform}")
 
     train_dataset = loader.create_dataset(transform=transform, mode="train", task=task)
     valid_dataset = loader.create_dataset(transform=inference_transform, mode="test", task=task)
@@ -149,7 +151,7 @@ def train(
     collate_fn = None
     if collate_fn_cfg := run_config["data"]["train"].get("collate"):
         collate_fn = COLLATE_FUNCTIONS.build(collate_fn_cfg)
-        logging.info(f"Using custom collate function: {collate_fn_cfg}")
+        logger.info(f"Using custom collate function: {collate_fn_cfg}")
 
     batch_size = run_config["train_settings"]["batch_size"]
     num_workers = run_config["train_settings"]["dataloader_workers"]
@@ -173,7 +175,7 @@ def train(
         or (loader.model_cfg["model"].get("backbone") or {}).get("freeze_bn_stats", False)
         or batch_size == 1
     ):
-        logging.info(
+        logger.info(
             "\nNote: According to your model configuration, you're training with batch "
             "size 1 and/or ``freeze_bn_stats=true``. This is not an optimal setting "
             "if you have powerful GPUs.\n"
@@ -188,11 +190,11 @@ def train(
             "scale the learning rate by sqrt(batch_size) times).\n"
         )
 
-    logging.info(f"Using {len(train_dataset)} images and {len(valid_dataset)} for testing")
+    logger.info(f"Using {len(train_dataset)} images and {len(valid_dataset)} for testing")
     if task == task.DETECT:
-        logging.info("\nStarting object detector training...\n" + (50 * "-"))
+        logger.info("\nStarting object detector training...\n" + (50 * "-"))
     else:
-        logging.info("\nStarting pose model training...\n" + (50 * "-"))
+        logger.info("\nStarting pose model training...\n" + (50 * "-"))
 
     runner.fit(
         train_dataloader,
@@ -335,47 +337,47 @@ def train_network(
     loader.model_cfg.to_yaml(loader.model_config_path)
 
     setup_file_logging(loader.model_folder / "train.txt")
+    try:
+        logger.info("Training with configuration:")
+        config_utils.pretty_print(loader.model_cfg, print_fn=logger.info)
 
-    logging.info("Training with configuration:")
-    config_utils.pretty_print(loader.model_cfg, print_fn=logging.info)
+        # fix seed for reproducibility
+        utils.fix_seeds(loader.model_cfg["train_settings"]["seed"])
 
-    # fix seed for reproducibility
-    utils.fix_seeds(loader.model_cfg["train_settings"]["seed"])
+        # get the pose task
+        pose_task = Task(loader.model_cfg.get("method", "bu"))
+        if pose_task == Task.TOP_DOWN and loader.model_cfg["detector"]["train_settings"]["epochs"] > 0:
+            logger_config = None
+            if loader.model_cfg.get("logger"):
+                logger_config = copy.deepcopy(loader.model_cfg["logger"])
+                logger_config["run_name"] += "-detector"
 
-    # get the pose task
-    pose_task = Task(loader.model_cfg.get("method", "bu"))
-    if pose_task == Task.TOP_DOWN and loader.model_cfg["detector"]["train_settings"]["epochs"] > 0:
-        logger_config = None
-        if loader.model_cfg.get("logger"):
-            logger_config = copy.deepcopy(loader.model_cfg["logger"])
-            logger_config["run_name"] += "-detector"
+            detector_run_config = loader.model_cfg["detector"]
+            detector_run_config["device"] = loader.model_cfg["device"]
+            detector_run_config["train_settings"]["weight_init"] = loader.model_cfg["train_settings"].get("weight_init")
+            train(
+                loader=loader,
+                run_config=detector_run_config,
+                task=Task.DETECT,
+                device=device,
+                logger_config=logger_config,
+                snapshot_path=detector_path,
+                max_snapshots_to_keep=max_snapshots_to_keep,
+            )
 
-        detector_run_config = loader.model_cfg["detector"]
-        detector_run_config["device"] = loader.model_cfg["device"]
-        detector_run_config["train_settings"]["weight_init"] = loader.model_cfg["train_settings"].get("weight_init")
-        train(
-            loader=loader,
-            run_config=detector_run_config,
-            task=Task.DETECT,
-            device=device,
-            logger_config=logger_config,
-            snapshot_path=detector_path,
-            max_snapshots_to_keep=max_snapshots_to_keep,
-        )
-
-    if loader.model_cfg["train_settings"]["epochs"] > 0:
-        train(
-            loader=loader,
-            run_config=loader.model_cfg,
-            task=pose_task,
-            device=device,
-            logger_config=loader.model_cfg.get("logger"),
-            snapshot_path=snapshot_path,
-            max_snapshots_to_keep=max_snapshots_to_keep,
-            load_head_weights=load_head_weights,
-        )
-
-    destroy_file_logging()
+        if loader.model_cfg["train_settings"]["epochs"] > 0:
+            train(
+                loader=loader,
+                run_config=loader.model_cfg,
+                task=pose_task,
+                device=device,
+                logger_config=loader.model_cfg.get("logger"),
+                snapshot_path=snapshot_path,
+                max_snapshots_to_keep=max_snapshots_to_keep,
+                load_head_weights=load_head_weights,
+            )
+    finally:
+        destroy_file_logging()
 
 
 if __name__ == "__main__":

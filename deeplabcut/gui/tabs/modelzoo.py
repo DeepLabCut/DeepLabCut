@@ -472,7 +472,7 @@ class ModelZoo(DefaultTab):
                 self.signal_analysis_complete()
 
         except Exception as e:
-            print(f"[Error] {e}")
+            self.root.logger.exception(f"Video inference with SuperAnimal failed: {e}")
             self.run_button.setEnabled(True)
             self.root._progress_bar.hide()
 

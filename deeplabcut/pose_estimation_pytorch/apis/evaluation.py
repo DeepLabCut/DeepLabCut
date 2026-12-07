@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import argparse
+import logging
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -49,6 +50,8 @@ from deeplabcut.utils.visualization import (
     plot_evaluation_results,
     save_labeled_frame,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def predict(
@@ -317,7 +320,7 @@ def visualize_predictions(
             )
             print(f"Successfully plotted predictions for {image_path}")
         except Exception as e:
-            print(f"Error plotting predictions for {image_path}: {str(e)}")
+            logger.warning(f"Could not plot the predictions for {image_path}: {e}")
 
 
 def plot_gt_and_predictions(

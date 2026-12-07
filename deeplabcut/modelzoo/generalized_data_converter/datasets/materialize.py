@@ -9,6 +9,7 @@
 # Licensed under GNU Lesser General Public License v3.0
 #
 import json
+import logging
 import pickle
 import shutil
 from pathlib import Path
@@ -30,6 +31,8 @@ from deeplabcut.generate_training_dataset.trainingsetmanipulation import (
     format_training_data as format_single_training_data,
 )
 from deeplabcut.utils import auxiliaryfunctions
+
+logger = logging.getLogger(__name__)
 
 
 def get_filename(filename):
@@ -725,7 +728,7 @@ def _generic2coco(
                 try:
                     dest.symlink_to(src)
                 except Exception as err:
-                    print(f"Could not create a symlink from {src} to {dest}: {err}")
+                    logger.warning(f"Could not create a symlink from {src} to {dest}: {err}")
 
         image["file_name"] = file_name
         lookuptable[dest] = src
