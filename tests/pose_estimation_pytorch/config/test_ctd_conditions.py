@@ -8,7 +8,10 @@
 #
 # Licensed under GNU Lesser General Public License v3.0
 #
-"""Tests for typed CTD conditions config and evaluation loading."""
+"""Tests for resolving and building CTD conditions, and loading them for evaluation.
+
+The conditions schema itself (``ConditionsConfig.build``) is tested in dlccore.
+"""
 
 from __future__ import annotations
 
@@ -19,15 +22,14 @@ import pytest
 
 from deeplabcut.pose_estimation_pytorch import data as data_module
 from deeplabcut.pose_estimation_pytorch.apis.ctd import load_conditions_for_evaluation
-from deeplabcut.pose_estimation_pytorch.config.ctd_conditions import (
+from deeplabcut.pose_estimation_pytorch.config import (
     ConditionsConfig,
     ConditionsFileConfig,
     ConditionsModelConfig,
     ConditionsShuffleConfig,
 )
-from deeplabcut.pose_estimation_pytorch.config.inference import InferenceConfig
-from deeplabcut.pose_estimation_pytorch.config.make_pose_config import _add_ctd_conditions
-from deeplabcut.pose_estimation_pytorch.config.pose import PoseConfig
+from deeplabcut.pose_estimation_pytorch.config.make_pose_config import _add_ctd_conditions, build_pose_config
+from deeplabcut.pose_estimation_pytorch.data import ctd as ctd_module
 from deeplabcut.pose_estimation_pytorch.task import Task
 
 
@@ -69,97 +71,22 @@ class _FakeDLCLoader(data_module.DLCLoader):
         self.project_root = Path("/project")
 
 
-# --- ConditionsConfig.build ---------------------------------------------------
+# --- resolve_conditions_model_config --------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "raw, expected_type, check",
-    [
-        pytest.param(None, type(None), lambda c: c is None, id="none"),
-        pytest.param(
-            "/path/to/preds.h5",
-            ConditionsFileConfig,
-            lambda c: c.filepath == Path("/path/to/preds.h5"),
-            id="path-str",
-        ),
-        pytest.param(
-            Path("/path/to/preds.json"),
-            ConditionsFileConfig,
-            lambda c: c.filepath == Path("/path/to/preds.json"),
-            id="path-obj",
-        ),
-        pytest.param(
-            {"filepath": "/preds.h5"},
-            ConditionsFileConfig,
-            lambda c: c.filepath == Path("/preds.h5"),
-            id="filepath-dict",
-        ),
-        pytest.param(
-            {"shuffle": 3},
-            ConditionsShuffleConfig,
-            lambda c: c.shuffle == 3,
-            id="shuffle-dict",
-        ),
-        pytest.param(
-            {"shuffle": 1, "snapshot_index": -1},
-            ConditionsShuffleConfig,
-            lambda c: c.shuffle == 1 and c.snapshot_index == -1,
-            id="shuffle-snapshot-index",
-        ),
-        pytest.param(
-            {
-                "config_path": "/bu/pytorch_config.yaml",
-                "snapshot_path": "/bu/snapshot.pt",
-            },
-            ConditionsModelConfig,
-            lambda c: c.config_path == Path("/bu/pytorch_config.yaml"),
-            id="model-dict",
-        ),
-        pytest.param(
-            {"source": "shuffle", "shuffle": 9},
-            ConditionsShuffleConfig,
-            lambda c: c.shuffle == 9,
-            id="explicit-source-shuffle",
-        ),
-    ],
-)
-def test_conditions_config_build(raw, expected_type, check):
-    built = ConditionsConfig.build(raw)
-    assert isinstance(built, expected_type)
-    assert check(built)
-
-
-def test_conditions_config_build_passthrough():
+def test_resolve_conditions_model_config_model_identity():
     ctd_conditions = _ctd_model_conditions_config()
-    assert ConditionsConfig.build(ctd_conditions) is ctd_conditions
+    assert ctd_module.resolve_conditions_model_config(ctd_conditions) is ctd_conditions
 
 
-def test_conditions_config_build_rejects_ambiguous_dict():
-    with pytest.raises(ValueError, match="Cannot determine conditions source"):
-        ConditionsConfig.build({"unexpected": 1})
-
-
-def test_conditions_config_build_rejects_unsupported_type():
-    with pytest.raises(TypeError, match="Cannot build"):
-        ConditionsConfig.build(42)  # type: ignore[arg-type]
-
-
-# --- resolve_from_conditions --------------------------------------------------
-
-
-def test_resolve_from_conditions_model_identity():
-    ctd_conditions = _ctd_model_conditions_config()
-    assert ConditionsModelConfig.resolve_from_conditions(ctd_conditions) is ctd_conditions
-
-
-def test_resolve_from_conditions_rejects_file_config():
+def test_resolve_conditions_model_config_rejects_file_config():
     with pytest.raises(ValueError, match="evaluation only"):
-        ConditionsModelConfig.resolve_from_conditions(ConditionsFileConfig(filepath=Path("/preds.h5")))
+        ctd_module.resolve_conditions_model_config(ConditionsFileConfig(filepath=Path("/preds.h5")))
 
 
-def test_resolve_from_conditions_rejects_filepath_dict():
+def test_resolve_conditions_model_config_rejects_filepath_dict():
     with pytest.raises(ValueError, match="evaluation only"):
-        ConditionsModelConfig.resolve_from_conditions({"filepath": "/preds.h5"})
+        ctd_module.resolve_conditions_model_config({"filepath": "/preds.h5"})
 
 
 @pytest.mark.parametrize(
@@ -169,9 +96,9 @@ def test_resolve_from_conditions_rejects_filepath_dict():
         pytest.param(ConditionsShuffleConfig(shuffle=1), id="typed"),
     ],
 )
-def test_resolve_from_conditions_shuffle_requires_config(conditions):
+def test_resolve_conditions_model_config_shuffle_requires_config(conditions):
     with pytest.raises(ValueError, match="no project config"):
-        ConditionsModelConfig.resolve_from_conditions(conditions)
+        ctd_module.resolve_conditions_model_config(conditions)
 
 
 @pytest.mark.parametrize(
@@ -187,16 +114,12 @@ def test_resolve_from_conditions_shuffle_requires_config(conditions):
         ),
     ],
 )
-def test_resolve_from_conditions_shuffle_with_config(conditions, monkeypatch):
-    """Shuffle forms are forwarded to from_shuffle with the project config injected."""
+def test_resolve_conditions_model_config_shuffle_with_config(conditions, monkeypatch):
+    """Shuffle forms are resolved from the shuffle, with the project config injected."""
     mock_from_shuffle = Mock(return_value=_ctd_model_conditions_config())
-    monkeypatch.setattr(
-        ConditionsModelConfig,
-        "from_shuffle",
-        classmethod(lambda cls, **kwargs: mock_from_shuffle(**kwargs)),
-    )
+    monkeypatch.setattr(ctd_module, "conditions_model_config_from_shuffle", mock_from_shuffle)
 
-    ConditionsModelConfig.resolve_from_conditions(
+    ctd_module.resolve_conditions_model_config(
         conditions,
         config="/project/config.yaml",
     )
@@ -211,15 +134,11 @@ def test_resolve_from_conditions_shuffle_with_config(conditions, monkeypatch):
     )
 
 
-def test_resolve_from_conditions_uses_embedded_shuffle_config(monkeypatch):
+def test_resolve_conditions_model_config_uses_embedded_shuffle_config(monkeypatch):
     mock_from_shuffle = Mock(return_value=_ctd_model_conditions_config())
-    monkeypatch.setattr(
-        ConditionsModelConfig,
-        "from_shuffle",
-        classmethod(lambda cls, **kwargs: mock_from_shuffle(**kwargs)),
-    )
+    monkeypatch.setattr(ctd_module, "conditions_model_config_from_shuffle", mock_from_shuffle)
 
-    ConditionsModelConfig.resolve_from_conditions(
+    ctd_module.resolve_conditions_model_config(
         ConditionsShuffleConfig(shuffle=3, config=Path("/embedded/config.yaml")),
     )
 
@@ -233,14 +152,7 @@ def test_resolve_from_conditions_uses_embedded_shuffle_config(monkeypatch):
     )
 
 
-# --- InferenceConfig + _add_ctd_conditions / PoseConfig ------------------------
-
-
-def test_inference_config_accepts_path_string():
-    """Regression: bare path strings must validate (PoseConfig / YAML file form)."""
-    cfg = InferenceConfig(conditions="/path/to/bu_predictions.h5")
-    assert isinstance(cfg.conditions, ConditionsFileConfig)
-    assert cfg.conditions.filepath == Path("/path/to/bu_predictions.h5")
+# --- _add_ctd_conditions / build_pose_config ------------------------
 
 
 @pytest.mark.parametrize(
@@ -276,8 +188,8 @@ def test_add_ctd_conditions_file_path(tmp_path: Path):
     assert built.filepath == preds.resolve()
 
 
-def test_pose_config_build_ctd_with_shuffle(tmp_path: Path):
-    pose_cfg = PoseConfig.build(
+def test_build_pose_config_ctd_with_shuffle(tmp_path: Path):
+    pose_cfg = build_pose_config(
         _ctd_project(tmp_path),
         tmp_path / "pytorch_config.yaml",
         top_down=False,
@@ -289,10 +201,10 @@ def test_pose_config_build_ctd_with_shuffle(tmp_path: Path):
     assert pose_cfg.inference.conditions.snapshot_index == -1
 
 
-def test_pose_config_build_ctd_with_file(tmp_path: Path):
+def test_build_pose_config_ctd_with_file(tmp_path: Path):
     preds = tmp_path / "conditions.h5"
     preds.write_bytes(b"")
-    pose_cfg = PoseConfig.build(
+    pose_cfg = build_pose_config(
         _ctd_project(tmp_path),
         tmp_path / "pytorch_config.yaml",
         top_down=False,

@@ -19,7 +19,8 @@ import pytest
 from PIL import Image
 
 from deeplabcut.core.config import ProjectConfig
-from deeplabcut.pose_estimation_pytorch.config.pose import PoseConfig
+from deeplabcut.pose_estimation_pytorch.config import PoseConfig
+from deeplabcut.pose_estimation_pytorch.config.make_pose_config import build_pose_config
 from deeplabcut.pose_estimation_pytorch.data.cocoloader import COCOLoader
 
 BODYPARTS = ["nose", "tail"]
@@ -124,7 +125,7 @@ def _write_project(
             multianimalproject=False,
         )
     pose_config_path = project_root / "pytorch_config.yaml"
-    pose_config = PoseConfig.build(
+    pose_config = build_pose_config(
         project_config,
         pose_config_path,
         top_down=False,

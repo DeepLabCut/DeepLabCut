@@ -12,7 +12,7 @@
 import pytest
 
 import deeplabcut.pose_estimation_pytorch.modelzoo as modelzoo
-from deeplabcut.pose_estimation_pytorch.config.pose import PoseConfig
+from deeplabcut.pose_estimation_pytorch.config import PoseConfig
 
 # TODO: make a proper test incl. human model, bird model and that skips the require... at least once per week.
 

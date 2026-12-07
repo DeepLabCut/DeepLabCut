@@ -14,7 +14,7 @@ as None, which crashes ``postprocess_detections`` during inference."""
 
 import pytest
 
-from deeplabcut.pose_estimation_pytorch.config.model import DetectorModelConfig
+from deeplabcut.pose_estimation_pytorch.config import DetectorModelConfig
 from deeplabcut.pose_estimation_pytorch.models.detectors.base import DETECTORS
 
 

@@ -23,12 +23,35 @@ from deeplabcut.pose_estimation_pytorch.data.dataset import (
     PoseDatasetParameters,
 )
 from deeplabcut.pose_estimation_pytorch.data.snapshots import Snapshot, list_snapshots
+from deeplabcut.pose_estimation_pytorch.data.transforms import build_transforms
 from deeplabcut.pose_estimation_pytorch.data.utils import (
     _compute_crop_bounds,
     bbox_from_keypoints,
     map_id_to_annotations,
 )
 from deeplabcut.pose_estimation_pytorch.task import Task
+
+
+def _check_transforms(model_config: PoseConfig) -> None:
+    """Checks that the augmentations of a pose config can be built.
+
+    The schema accepts any augmentation settings; building them needs albumentations,
+    so a loader refuses a config whose augmentations cannot be built when it is
+    created, before training or evaluation starts. Code that builds its transforms
+    without a loader gets the same error from ``build_transforms``.
+
+    Raises:
+        ValueError: If the train or inference augmentations of the pose model or its
+            detector cannot be built.
+    """
+    data_configs = [model_config.data]
+    if model_config.detector is not None and model_config.detector.data is not None:
+        data_configs.append(model_config.detector.data)
+
+    for data_config in data_configs:
+        for transforms in (data_config.train, data_config.inference):
+            if transforms is not None:
+                build_transforms(transforms)
 
 
 class Loader(ABC):
@@ -65,6 +88,7 @@ class Loader(ABC):
             (model_config_path: The path to the pose model configuration. Deprecated, use `model_config` instead.)
         """
         normalized_config: PoseConfig = PoseConfig.from_any(model_config)
+        _check_transforms(normalized_config)
 
         def _infer_model_config_path(
             model_config: PoseConfig | dict | Path | str,
@@ -126,7 +150,20 @@ class Loader(ABC):
         if log_changes:
             self.model_cfg.log_changes()
         if save_config:
-            self.model_cfg.to_yaml(self.model_config_path)
+            self.save_model_cfg()
+
+    def save_model_cfg(self) -> None:
+        """Writes the model configuration to ``model_config_path``.
+
+        The schema otherwise does not check that augmentations can be built.
+        This checks before writing. Use ``to_yaml`` if you need to skip this check.
+
+        Raises:
+            ValueError: If the augmentations of the pose model or its detector cannot
+                be built. Nothing is written.
+        """
+        _check_transforms(self.model_cfg)
+        self.model_cfg.to_yaml(self.model_config_path)
 
     @abstractmethod
     def load_data(self, mode: str = "train") -> dict[str, list[dict]]:

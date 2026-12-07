@@ -829,7 +829,7 @@ def get_pose_inference_runner(
             estimation models, a `TopDownDynamicCropper` must be used.
         cond_provider: Only for CTD models. A resolved ``ConditionsModelConfig`` for
             the BU model used to generate conditions. Resolve shuffle / dict inputs
-            via ``ConditionsModelConfig.resolve_from_conditions()`` before calling
+            via ``deeplabcut.pose_estimation_pytorch.data.ctd.resolve_conditions_model_config()`` before calling
             this function. File configs are not valid for live inference.
         ctd_tracking: Only for CTD models. Conditional top-down models can be used
             to directly track individuals. Poses from frame T are given as conditions

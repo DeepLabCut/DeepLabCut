@@ -22,6 +22,7 @@ from dlclibrary.dlcmodelzoo.modelzoo_download import download_huggingface_model
 from deeplabcut.core.deprecation import renamed_parameter
 from deeplabcut.modelzoo.utils import get_super_animal_scorer
 from deeplabcut.pose_estimation_pytorch.config import PoseConfig
+from deeplabcut.pose_estimation_pytorch.modelzoo.config import build_superanimal_inference_pose_config
 from deeplabcut.pose_estimation_pytorch.modelzoo.train_from_coco import adaptation_train
 from deeplabcut.pose_estimation_pytorch.modelzoo.utils import (
     get_snapshot_folder_path,
@@ -379,7 +380,7 @@ def video_inference_superanimal(
         if customized_model_config is not None:
             config = PoseConfig.from_any(customized_model_config)
         else:
-            config = PoseConfig.build_for_superanimal_inference(
+            config = build_superanimal_inference_pose_config(
                 super_animal=superanimal_name,
                 model_name=model_name,
                 detector_name=(detector_name if superanimal_name != "superanimal_humanbody" else None),

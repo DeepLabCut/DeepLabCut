@@ -8,6 +8,44 @@
 #
 # Licensed under GNU Lesser General Public License v3.0
 #
+import sys
+
+from dlccore.config.pose import (
+    ctd_conditions,
+    data,
+    enums,
+    inference,
+    logger,
+    metadata,
+    model,
+    paf_parameters,
+    pose,
+    runner,
+    training,
+)
+
+# The pytorch_config.yaml schema lives in dlccore. Alias the moved modules under their
+# old paths, so imports and patches of e.g.
+# `deeplabcut.pose_estimation_pytorch.config.pose` reach dlccore directly.
+sys.modules.update(
+    {
+        f"{__name__}.ctd_conditions": ctd_conditions,
+        f"{__name__}.data": data,
+        f"{__name__}.enums": enums,
+        f"{__name__}.inference": inference,
+        f"{__name__}.logger": logger,
+        f"{__name__}.metadata": metadata,
+        f"{__name__}.model": model,
+        f"{__name__}.paf_parameters": paf_parameters,
+        f"{__name__}.pose": pose,
+        f"{__name__}.runner": runner,
+        f"{__name__}.training": training,
+    }
+)
+
+# Released builder names, attached to dlccore's classes as deprecated shims
+import deeplabcut.pose_estimation_pytorch.config._deprecated  # noqa: E402, F401
+
 # For backwards compatibility
 from deeplabcut.core.config import (
     pretty_print,
@@ -54,6 +92,9 @@ from deeplabcut.pose_estimation_pytorch.config.make_pose_config import (
     # add_unique_bodypart_head,
     # create_backbone_with_heatmap_model,
     # create_backbone_with_paf_model,
+    build_detector_config,
+    build_paf_parameters,
+    build_pose_config,
     make_basic_project_config,
     make_pytorch_pose_config,
     make_pytorch_test_config,
@@ -79,12 +120,15 @@ from deeplabcut.pose_estimation_pytorch.config.training import TrainSettingsConf
 from deeplabcut.pose_estimation_pytorch.config.utils import (
     available_detectors,
     available_models,
+    available_net_type_aliases,
     get_config_folder_path,
+    is_backbone,
     is_model_cond_top_down,
     is_model_top_down,
     load_backbones,
     load_base_config,
     load_detectors,
+    net_type_alias,
     replace_default_values,
     update_config,
     update_config_by_dotpath,
@@ -102,13 +146,19 @@ __all__ = [
     # "add_unique_bodypart_head",
     # "create_backbone_with_heatmap_model",
     # "create_backbone_with_paf_model",
+    "build_detector_config",
+    "build_paf_parameters",
+    "build_pose_config",
     "make_basic_project_config",  # deprecated
     "make_pytorch_pose_config",  # deprecated
     "make_pytorch_test_config",  # deprecated
     # Config utilities
     "available_detectors",
     "available_models",
+    "available_net_type_aliases",
     "get_config_folder_path",
+    "is_backbone",
+    "net_type_alias",
     "is_model_cond_top_down",
     "is_model_top_down",
     "load_backbones",

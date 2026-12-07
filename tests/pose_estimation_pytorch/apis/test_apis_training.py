@@ -14,8 +14,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from deeplabcut.pose_estimation_pytorch.apis.training import train
-from deeplabcut.pose_estimation_pytorch.config import make_pytorch_pose_config
-from deeplabcut.pose_estimation_pytorch.config.pose import PoseConfig
+from deeplabcut.pose_estimation_pytorch.config import PoseConfig, make_pytorch_pose_config
 from deeplabcut.pose_estimation_pytorch.task import Task
 
 

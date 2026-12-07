@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 from deeplabcut.modelzoo.webapp.inference import SuperanimalPyTorchInference
-from deeplabcut.pose_estimation_pytorch.config.pose import PoseConfig
+from deeplabcut.pose_estimation_pytorch.config import PoseConfig
 from deeplabcut.utils import auxiliaryfunctions
 
 # TODO: make a proper test incl. human model, bird model and that skips the require... at least once per week.

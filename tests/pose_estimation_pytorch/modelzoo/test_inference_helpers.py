@@ -104,8 +104,7 @@ def test_create_superanimal_inference_runners_does_not_mutate_custom_dict(monkey
 def test_create_superanimal_inference_runners_auto_device_selection(monkeypatch, input_device):
     captured = {}
 
-    def fake_build_for_superanimal_inference(
-        cls,
+    def fake_build_superanimal_inference_pose_config(
         super_animal,
         *,
         model_name,
@@ -117,9 +116,9 @@ def test_create_superanimal_inference_runners_auto_device_selection(monkeypatch,
         return _dummy_cfg("TD")
 
     monkeypatch.setattr(
-        helpers.PoseConfig,
-        "build_for_superanimal_inference",
-        classmethod(fake_build_for_superanimal_inference),
+        helpers,
+        "build_superanimal_inference_pose_config",
+        fake_build_superanimal_inference_pose_config,
     )
     monkeypatch.setattr(
         helpers,
@@ -161,13 +160,13 @@ def test_create_superanimal_inference_runners_raises_for_fmpose3d():
 def test_create_superanimal_inference_runners_propagates_unsupported_dataset_error(
     monkeypatch,
 ):
-    def fake_build_for_superanimal_inference(cls, *args, **kwargs):
+    def fake_build_superanimal_inference_pose_config(*args, **kwargs):
         raise ValueError("Unsupported dataset for model zoo config")
 
     monkeypatch.setattr(
-        helpers.PoseConfig,
-        "build_for_superanimal_inference",
-        classmethod(fake_build_for_superanimal_inference),
+        helpers,
+        "build_superanimal_inference_pose_config",
+        fake_build_superanimal_inference_pose_config,
     )
 
     with pytest.raises(ValueError, match="Unsupported dataset"):

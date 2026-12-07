@@ -14,18 +14,12 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 import pytest
+from dlccore.config.pose import WeightInitialization
 
 from deeplabcut.core.config import read_config_as_dict
-from deeplabcut.core.weight_init import WeightInitialization
+from deeplabcut.pose_estimation_pytorch.config import PoseConfig
+from deeplabcut.pose_estimation_pytorch.config.make_pose_config import build_pose_config
 from deeplabcut.pose_estimation_pytorch.config.utils import get_config_folder_path
-
-try:
-    from deeplabcut.pose_estimation_pytorch.config import PoseConfig
-
-    build_pose_config = PoseConfig.build
-except ImportError:
-    from deeplabcut.pose_estimation_pytorch.config.make_pose_config import make_pytorch_pose_config as build_pose_config
-
 
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 
@@ -187,17 +181,17 @@ def test_model_yaml_data_takes_precedence_over_augmentation_defaults(
     model_yaml: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Check merge precedence before validation can repair overwritten crop sizes."""
-    from deeplabcut.pose_estimation_pytorch.config import pose as pose_module
+    from deeplabcut.pose_estimation_pytorch.config import make_pose_config
 
     merged_defaults = []
-    build_defaults = pose_module.build_pose_config_defaults
+    build_defaults = make_pose_config.build_pose_config_defaults
 
     def capture_defaults(*args, **kwargs) -> dict:
         defaults = build_defaults(*args, **kwargs)
         merged_defaults.append(copy.deepcopy(defaults))
         return defaults
 
-    monkeypatch.setattr(pose_module, "build_pose_config_defaults", capture_defaults)
+    monkeypatch.setattr(make_pose_config, "build_pose_config_defaults", capture_defaults)
     model_cfg = read_config_as_dict(model_yaml)
     ctd = str(model_cfg.get("method", "bu")).lower() == "ctd"
     build_pose_config(

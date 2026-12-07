@@ -149,7 +149,7 @@ def benchmark_paf_graphs(
         # update the edges to keep in the PyTorch configuration file
         loader.model_cfg.model.heads["bodypart"]["predictor"]["edges_to_keep"] = best_edges
         loader.model_cfg.log_changes()
-        loader.model_cfg.to_yaml(loader.model_config_path)
+        loader.save_model_cfg()
 
         # update the edges indices
         test_config = loader.model_folder.parent / "test" / "pose_cfg.yaml"

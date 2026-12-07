@@ -17,11 +17,13 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from deeplabcut.pose_estimation_pytorch.config.pose import PoseConfig
 
+import numpy as np
 import torch
 from dlclibrary import download_huggingface_model
 
 import deeplabcut.pose_estimation_pytorch.config.utils as config_utils
 from deeplabcut.core.deprecation import deprecated
+from deeplabcut.core.weight_init import WeightInitialization
 from deeplabcut.utils import auxiliaryfunctions
 
 # COCO category ID for the "person" class.
@@ -92,7 +94,36 @@ def get_super_animal_snapshot_path(
     return model_path
 
 
-@deprecated(replacement="PoseConfig.build_for_superanimal_inference", since="3.0.1")
+def weight_init_from_legacy_dict(data: dict) -> WeightInitialization:
+    """Reads a weight initialization written before DeepLabCut 3.0.0rc5.
+
+    Such a ``weight_init`` has no ``snapshot_path``: it names a SuperAnimal dataset,
+    whose HRNet-w32 and Faster R-CNN snapshots are used.
+    """
+    conversion_array = data.get("conversion_array")
+    if conversion_array is not None:
+        conversion_array = np.array(conversion_array, dtype=int)
+
+    return WeightInitialization(
+        snapshot_path=get_super_animal_snapshot_path(
+            dataset=data["dataset"],
+            model_name="hrnet_w32",
+        ),
+        detector_snapshot_path=get_super_animal_snapshot_path(
+            dataset=data["dataset"],
+            model_name="fasterrcnn_resnet50_fpn_v2",
+        ),
+        with_decoder=data["with_decoder"],
+        memory_replay=data["memory_replay"],
+        conversion_array=conversion_array,
+        bodyparts=data.get("bodyparts"),
+    )
+
+
+@deprecated(
+    replacement="deeplabcut.pose_estimation_pytorch.modelzoo.config.build_superanimal_inference_pose_config",
+    since="3.0.1",
+)
 def load_super_animal_config(
     super_animal: str,
     model_name: str,
@@ -100,9 +131,9 @@ def load_super_animal_config(
     max_individuals: int = 30,
     device: str | None = None,
 ) -> "PoseConfig":
-    from deeplabcut.pose_estimation_pytorch.config.pose import PoseConfig
+    from deeplabcut.pose_estimation_pytorch.modelzoo.config import build_superanimal_inference_pose_config
 
-    return PoseConfig.build_for_superanimal_inference(
+    return build_superanimal_inference_pose_config(
         super_animal=super_animal,
         model_name=model_name,
         detector_name=detector_name,

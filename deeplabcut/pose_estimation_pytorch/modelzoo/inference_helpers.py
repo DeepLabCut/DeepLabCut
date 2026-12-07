@@ -22,10 +22,10 @@ from deeplabcut.pose_estimation_pytorch.apis.utils import (
     get_pose_inference_runner,
 )
 from deeplabcut.pose_estimation_pytorch.config.pose import PoseConfig
+from deeplabcut.pose_estimation_pytorch.modelzoo.config import build_superanimal_inference_pose_config
 from deeplabcut.pose_estimation_pytorch.modelzoo.utils import (
     COCO_PERSON_CATEGORY_ID,
     get_super_animal_snapshot_path,
-    load_super_animal_config,
 )
 from deeplabcut.pose_estimation_pytorch.runners import InferenceRunner
 from deeplabcut.pose_estimation_pytorch.task import Task
@@ -159,8 +159,8 @@ def create_superanimal_inference_runners(
     if customized_model_config is not None:
         model_cfg = PoseConfig.from_any(customized_model_config)
     else:
-        model_cfg = load_super_animal_config(
-            super_animal=superanimal_name,
+        model_cfg = build_superanimal_inference_pose_config(
+            superanimal_name,
             model_name=model_name,
             detector_name=detector_name,
             max_individuals=max_individuals,

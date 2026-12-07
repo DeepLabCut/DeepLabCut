@@ -35,6 +35,7 @@ from deeplabcut.pose_estimation_pytorch.apis.tracklets import (
 from deeplabcut.pose_estimation_pytorch.config.ctd_conditions import ConditionsModelConfig, ConditionsShuffleConfig
 from deeplabcut.pose_estimation_pytorch.config.pose import PoseConfig
 from deeplabcut.pose_estimation_pytorch.data import DLCLoader
+from deeplabcut.pose_estimation_pytorch.data.ctd import resolve_conditions_model_config
 from deeplabcut.pose_estimation_pytorch.runners import (
     CTDTrackingConfig,
     DynamicCropper,
@@ -506,7 +507,7 @@ def analyze_videos(
         ctd_conditions = loader.model_cfg.inference.conditions if ctd_conditions is None else ctd_conditions
         if ctd_conditions is None:
             raise ValueError("CTD conditions are required for video analysis with cond-top-down models")
-        cond_provider = ConditionsModelConfig.resolve_from_conditions(ctd_conditions, config=config)
+        cond_provider = resolve_conditions_model_config(ctd_conditions, config=config)
 
     if isinstance(ctd_tracking, dict):
         # FIXME(niels) - add video FPS setting

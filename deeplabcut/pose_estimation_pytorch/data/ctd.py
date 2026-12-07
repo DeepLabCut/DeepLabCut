@@ -17,6 +17,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from deeplabcut.pose_estimation_pytorch.config.ctd_conditions import (
+    ConditionsConfig,
+    ConditionsFileConfig,
+    ConditionsModelConfig,
+    ConditionsShuffleConfig,
+)
 from deeplabcut.pose_estimation_pytorch.data.dlcloader import DLCLoader
 from deeplabcut.pose_estimation_pytorch.data.snapshots import Snapshot
 from deeplabcut.pose_estimation_pytorch.task import Task
@@ -80,6 +86,85 @@ def resolve_bu_shuffle(
         bu_snapshot = snapshots[snapshot_index]
 
     return loader, bu_snapshot
+
+
+def conditions_model_config_from_shuffle(
+    config: str | Path,
+    shuffle: int,
+    trainset_index: int = 0,
+    modelprefix: str = "",
+    snapshot: str | None = None,
+    snapshot_index: int | None = None,
+) -> ConditionsModelConfig:
+    """Resolve a DLC BU shuffle to its model config and snapshot paths."""
+    loader, bu_snapshot = resolve_bu_shuffle(config, shuffle, trainset_index, modelprefix, snapshot, snapshot_index)
+    return ConditionsModelConfig(
+        config_path=loader.model_config_path,
+        snapshot_path=bu_snapshot.path,
+        scorer=loader.scorer(bu_snapshot),
+    )
+
+
+def resolve_conditions_model_config(
+    conditions: dict | ConditionsShuffleConfig | ConditionsModelConfig,
+    config: str | Path | None = None,
+) -> ConditionsModelConfig:
+    """Resolve conditions input to a ``ConditionsModelConfig`` for live BUCTD
+    inference (``analyze_images`` / ``analyze_videos``).
+
+    Call this in runtime code. It may touch the filesystem when resolving a
+    ``ConditionsShuffleConfig`` to a ``ConditionsModelConfig``.
+
+    Args:
+        conditions: A dict, ``ConditionsShuffleConfig``, or
+            ``ConditionsModelConfig``.File / path conditions cannot be resolved
+            to a BU model for live inference; they are rejected.
+        config: Project ``config.yaml`` path. Required when resolving a
+            ``ConditionsShuffleConfig`` that does not already carry one in its
+            ``config`` attribute.
+
+    Returns:
+        A resolved ``ConditionsModelConfig``.
+
+    Raises:
+        ValueError: If ``conditions`` builds to a ``ConditionsFileConfig``, or
+            if a shuffle config has no project config available.
+        TypeError: If ``conditions`` cannot be built into a supported type.
+    """
+    if not isinstance(conditions, ConditionsConfig):
+        conditions = ConditionsConfig.build(conditions)
+
+    if isinstance(conditions, ConditionsFileConfig):
+        raise ValueError(
+            "File-based conditions are for evaluation only and cannot be used "
+            "for live BU inference. Provide a ConditionsModelConfig "
+            "('config_path'+'snapshot_path') or a ConditionsShuffleConfig / "
+            "shuffle dict."
+        )
+    if isinstance(conditions, ConditionsModelConfig):
+        return conditions
+
+    if not isinstance(conditions, ConditionsShuffleConfig):
+        raise TypeError(
+            f"Cannot resolve conditions of type {type(conditions).__name__} "
+            "for live BU inference. Expected ConditionsShuffleConfig, "
+            "ConditionsModelConfig, or a dict that builds to one of those."
+        )
+    cfg = conditions.config or (Path(config) if config is not None else None)
+    if cfg is None:
+        raise ValueError(
+            "Cannot resolve shuffle conditions: no project config provided. "
+            "Set 'config' in the shuffle conditions or pass it to "
+            "resolve_conditions_model_config()."
+        )
+    return conditions_model_config_from_shuffle(
+        config=cfg,
+        shuffle=conditions.shuffle,
+        trainset_index=conditions.trainset_index,
+        modelprefix=conditions.modelprefix,
+        snapshot=conditions.snapshot,
+        snapshot_index=conditions.snapshot_index,
+    )
 
 
 class CondFromFile:
