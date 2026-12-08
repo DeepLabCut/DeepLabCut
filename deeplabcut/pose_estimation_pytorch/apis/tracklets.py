@@ -211,7 +211,15 @@ def build_tracklets(
     unique = set(unique_bodyparts or [])
     multi_bpts = [bpt for bpt in joints if bpt not in unique]
     ignored = set(ignore_bodyparts or [])
+    unknown = ignored.difference(joints)
+    if unknown:
+        warnings.warn(
+            f"`ignore_bodyparts` contains unknown bodyparts, which are skipped: {sorted(unknown)}",
+            stacklevel=2,
+        )
     keep_inds = [i for i, bpt in enumerate(multi_bpts) if bpt not in ignored]
+    if not keep_inds:
+        raise ValueError("`ignore_bodyparts` excludes every multi-animal bodypart; nothing is left to track.")
 
     if track_method == "box":
         mot_tracker = trackingutils.SORTBox(

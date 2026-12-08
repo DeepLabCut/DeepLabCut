@@ -167,3 +167,29 @@ def test_build_tracklets_skeleton_with_ignored_or_unique_bodyparts(ignore_bodypa
 
     tracks = [key for key in tracklets if key not in ("header", "single")]
     assert len(tracks) == 2
+
+
+def test_build_tracklets_warns_about_unknown_ignored_bodyparts():
+    with pytest.warns(UserWarning, match="unknown bodyparts"):
+        build_tracklets(
+            assemblies_data=_synthetic_assemblies(2),
+            track_method="ellipse",
+            inference_cfg=TRACKING_CFG,
+            joints=["nose", "ear"],
+            scorer="DLC",
+            num_frames=3,
+            ignore_bodyparts=["tail"],
+        )
+
+
+def test_build_tracklets_rejects_ignoring_every_bodypart():
+    with pytest.raises(ValueError, match="nothing is left to track"):
+        build_tracklets(
+            assemblies_data=_synthetic_assemblies(2),
+            track_method="ellipse",
+            inference_cfg=TRACKING_CFG,
+            joints=["nose", "ear"],
+            scorer="DLC",
+            num_frames=3,
+            ignore_bodyparts=["nose", "ear"],
+        )
