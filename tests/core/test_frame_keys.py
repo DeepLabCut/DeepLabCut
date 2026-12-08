@@ -10,6 +10,7 @@
 #
 """Tests for the frame-key helpers in deeplabcut.core.frame_keys."""
 
+import numpy as np
 import pytest
 
 from deeplabcut.core.frame_keys import (
@@ -50,6 +51,14 @@ def test_frame_index_ignores_width(key, index):
 def test_frame_index_rejects_malformed_keys(key):
     with pytest.raises(ValueError, match="not a frame key"):
         frame_index(key)
+    assert frame_index(key, strict=False) is None
+
+
+@pytest.mark.parametrize("key", [0, 7, np.int64(42)])
+def test_frame_index_accepts_integer_keys(key):
+    # e.g. the "single" track of unique bodyparts in tracklet pickles
+    assert frame_index(key) == int(key)
+    assert frame_index(key, strict=False) == int(key)
 
 
 @pytest.mark.parametrize(
@@ -62,6 +71,8 @@ def test_frame_index_rejects_malformed_keys(key):
         ({"frame07": {}, "frame08": {}}, 2),
         # zfill does not truncate, so later frames can have longer keys
         ({"frame100": {}, "frame99": {}}, 2),
+        # only full frame keys count, not other keys that start with "frame"
+        ({"frames": {}, "frame007": {}}, 3),
     ],
 )
 def test_read_frame_key_width_without_stored_width(data, width):

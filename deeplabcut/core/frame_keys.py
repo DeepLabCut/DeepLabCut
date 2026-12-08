@@ -61,24 +61,33 @@ def frame_key(index: int, width: int) -> str:
     return _FRAME_KEY_PREFIX + str(index).zfill(width)
 
 
-def frame_index(key: str) -> int:
+def frame_index(key: str | int, strict: bool = True) -> int | None:
     """Returns the index of the frame stored under a key; the inverse of `frame_key`.
 
     The index is parsed from the key itself, so it does not depend on the zero-fill
-    width the key was written with.
+    width the key was written with. Integer keys are frame indices already: some
+    tracks in tracklet pickles (e.g. the "single" track of unique bodyparts) use them.
 
     Args:
-        key: A frame key, e.g. `"frame007"`.
+        key: A frame key, e.g. `"frame007"`, or a frame index.
+        strict: Whether to raise for a key that is not a frame key. If False, None is
+            returned for such keys instead.
 
     Returns:
-        The frame index, e.g. `frame_index("frame007") == 7`.
+        The frame index, e.g. `frame_index("frame007") == 7`, or None if `key` is not
+        a frame key and `strict` is False.
 
     Raises:
-        ValueError: If `key` is not a frame key (e.g. `"metadata"`).
+        ValueError: If `key` is not a frame key (e.g. `"metadata"`) and `strict` is
+            True.
     """
+    if isinstance(key, (int, np.integer)):
+        return int(key)
     match = _FRAME_KEY_PATTERN.fullmatch(key) if isinstance(key, str) else None
     if match is None:
-        raise ValueError(f"{key!r} is not a frame key (expected e.g. 'frame007').")
+        if strict:
+            raise ValueError(f"{key!r} is not a frame key (expected e.g. 'frame007').")
+        return None
     return int(match.group(1))
 
 
@@ -106,7 +115,7 @@ def read_frame_key_width(data: _KeyedData) -> int:
     if width is not None:
         return width
 
-    key_lengths = [len(key) for key in data.keys() if key.startswith(_FRAME_KEY_PREFIX)]
+    key_lengths = [len(key) for key in data.keys() if isinstance(key, str) and _FRAME_KEY_PATTERN.fullmatch(key)]
     if key_lengths:
         return min(key_lengths) - len(_FRAME_KEY_PREFIX)
     return frame_key_width(0)

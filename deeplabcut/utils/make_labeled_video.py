@@ -809,10 +809,9 @@ def proc_video(
                 full_data = auxiliaryfunctions.load_video_full_data(destfolder, vname, DLCscorer)
                 frames_dict = {}
                 for key, value in full_data.items():
-                    try:
-                        frames_dict[frame_index(key)] = value
-                    except ValueError:  # e.g. the "metadata" entry
-                        continue
+                    index = frame_index(key, strict=False)
+                    if index is not None:  # skips e.g. the "metadata" entry
+                        frames_dict[index] = value
                 bboxes_list = None
                 if "bboxes" in frames_dict.get(min(frames_dict.keys()), {}):
                     bboxes_list = [frames_dict[key] for key in sorted(frames_dict.keys())]
@@ -1281,13 +1280,9 @@ def _create_video_from_tracks(video, tracks, destfolder, output_name, pcutoff, s
     for trackid in trackids:
         poses = tracks_by_frame[trackid] = {}
         for key, pose in tracks[trackid].items():
-            if isinstance(key, (int, np.integer)):
-                poses[int(key)] = pose
-                continue
-            try:
-                poses[frame_index(key)] = pose
-            except ValueError:  # not a frame key, so there is nothing to draw for it
-                continue
+            index = frame_index(key, strict=False)
+            if index is not None:  # a key that is not a frame key has nothing to draw
+                poses[index] = pose
     cc = np.random.rand(numtracks + 1, 3)
     fig, ax = visualization.prepare_figure_axes(nx, ny, scale)
     im = ax.imshow(np.zeros((ny, nx)))

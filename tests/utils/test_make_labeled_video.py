@@ -43,12 +43,13 @@ class _FakeVideo:
 
 def test_create_video_from_pickled_tracks_reads_keys_of_any_width(tmp_path, monkeypatch):
     """Tracks keyed for 1000 predicted frames are drawn on a video OpenCV reports as
-    having 1001 frames, i.e. with a key width that differs from the video's. Keys that
-    are not frame keys are ignored."""
+    having 1001 frames, i.e. with a key width that differs from the video's. Integer
+    keys (as in the "single" track of unique bodyparts) are frame indices, and keys
+    that are not frame keys are ignored."""
     width = frame_key_width(1000)
     pose = np.array([[1.0, 2.0, 0.9], [3.0, 4.0, 0.9]])  # synthetic keypoints
     track = {frame_key(5, width): pose, frame_key(999, width): pose + 1, "frame999.png": pose + 2}
-    tracks = {"header": None, 0: track}
+    tracks = {"header": None, 0: track, "single": {5: pose[:1] + 10}}
     pickle_file = tmp_path / "tracks.pickle"
     with pickle_file.open("wb") as f:
         pickle.dump(tracks, f)
@@ -56,8 +57,8 @@ def test_create_video_from_pickled_tracks_reads_keys_of_any_width(tmp_path, monk
     drawn = {}
 
     def savefig(image_output):
-        x, y = plt.gca().lines[0].get_data()
-        drawn[image_output.rsplit("frame", 1)[-1]] = (list(x), list(y))
+        lines = plt.gca().lines[:2]  # one marker line per track, in the order of `tracks`
+        drawn[image_output.rsplit("frame", 1)[-1]] = [tuple(list(v) for v in line.get_data()) for line in lines]
 
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(make_labeled_video, "VideoWriter", _FakeVideo)
@@ -69,4 +70,7 @@ def test_create_video_from_pickled_tracks_reads_keys_of_any_width(tmp_path, monk
     )
     plt.close("all")
 
-    assert drawn == {"0005.png": ([1.0, 3.0], [2.0, 4.0]), "0999.png": ([2.0, 4.0], [3.0, 5.0])}
+    assert drawn == {
+        "0005.png": [([1.0, 3.0], [2.0, 4.0]), ([11.0], [12.0])],
+        "0999.png": [([2.0, 4.0], [3.0, 5.0]), ([], [])],
+    }

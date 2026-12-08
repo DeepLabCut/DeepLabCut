@@ -16,8 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-# Re-exported for backwards compatibility; the helpers live in `deeplabcut.core.frame_keys`
-from deeplabcut.core.frame_keys import frame_key, frame_key_width, read_frame_key_width  # noqa: F401
+from deeplabcut.core.frame_keys import frame_key, frame_key_width
 
 
 class ShelfManager:

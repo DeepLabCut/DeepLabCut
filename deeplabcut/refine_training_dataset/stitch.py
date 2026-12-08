@@ -542,9 +542,7 @@ class TrackletStitcher:
 
     @staticmethod
     def get_frame_ind(s):
-        if isinstance(s, str):
-            return frame_index(s)
-        return s
+        return frame_index(s)
 
     @staticmethod
     def purify_tracklet(tracklet):
