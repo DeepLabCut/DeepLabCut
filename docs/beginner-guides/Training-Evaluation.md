@@ -1,7 +1,7 @@
 ---
 deeplabcut:
-  last_content_updated: '2026-06-29'
-  last_metadata_updated: '2026-11-26'
+  last_content_updated: '2026-11-26'
+  last_metadata_updated: '2026-12-08'
   ignore: false
   visibility: online
   status: viable
