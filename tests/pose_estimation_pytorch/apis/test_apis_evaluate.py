@@ -465,6 +465,32 @@ def test_evaluate_snapshot_per_bodypart_pcutoff_with_comparison_bodyparts(
     np.testing.assert_almost_equal(results["rmse_pcutoff"], expected)
 
 
+ALL_BODYPARTS = data.PoseDatasetParameters(
+    bodyparts=["nose", "left_ear", "right_ear"], unique_bpts=["top_left"], individuals=["a"]
+)
+SELECTED_BODYPARTS = data.PoseDatasetParameters(bodyparts=["left_ear"], unique_bpts=["top_left"], individuals=["a"])
+
+
+@pytest.mark.parametrize(
+    "pcutoff, eval_parameters, expected",
+    [
+        (0.7, SELECTED_BODYPARTS, 0.7),
+        ([0.9, 0.4, 0.8, 0.3], ALL_BODYPARTS, [0.9, 0.4, 0.8, 0.3]),
+        ([0.9, 0.4, 0.8, 0.3], SELECTED_BODYPARTS, [0.4, 0.3]),
+        ({"left_ear": 0.4, "top_left": 0.3, "nose": 0.9}, SELECTED_BODYPARTS, [0.4, 0.3]),
+        ({"left_ear": 0.4}, SELECTED_BODYPARTS, [0.4, 0.6]),  # missing keys default to 0.6
+    ],
+)
+def test_get_evaluation_pcutoff(pcutoff, eval_parameters, expected):
+    assert apis.evaluation._get_evaluation_pcutoff(pcutoff, ALL_BODYPARTS, eval_parameters) == expected
+
+
+@pytest.mark.parametrize("pcutoff", [[0.4, 0.3], [0.9, 0.4, 0.8, 0.3, 0.5]])
+def test_get_evaluation_pcutoff_rejects_list_not_matching_all_bodyparts(pcutoff):
+    with pytest.raises(ValueError):
+        apis.evaluation._get_evaluation_pcutoff(pcutoff, ALL_BODYPARTS, SELECTED_BODYPARTS)
+
+
 def generate_data(
     num_images: int,
     num_individuals: int,
