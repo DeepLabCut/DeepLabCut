@@ -19,6 +19,7 @@ import os
 import numpy as np
 import pandas as pd
 import pytest
+from dlccore.io.labeled_data import LabeledData
 from skimage import color, io
 
 from deeplabcut.generate_training_dataset import (
@@ -85,11 +86,10 @@ def test_format_multianimal_training_data(monkeypatch, test_data_dir):
         "read_image_shape_fast",
         lambda _: fake_shape,
     )
-    df = pd.read_hdf(os.path.join(test_data_dir, "trimouse_calib.h5"))
-    guarantee_multiindex_rows(df)
+    labels = LabeledData.from_wide_df(pd.read_hdf(os.path.join(test_data_dir, "trimouse_calib.h5")))
     train_inds = list(range(10))
     n_decimals = 1
-    data = format_multianimal_training_data(df, train_inds, "", n_decimals)
+    data = format_multianimal_training_data(labels, train_inds, "", n_decimals)
     assert len(data) == len(train_inds)
     assert all(isinstance(d, dict) for d in data)
     assert all(len(d["image"]) == 3 for d in data)

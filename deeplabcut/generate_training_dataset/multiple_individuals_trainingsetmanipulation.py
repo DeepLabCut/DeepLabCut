@@ -17,6 +17,7 @@ from itertools import combinations
 from pathlib import Path
 
 import numpy as np
+from dlccore.io.labeled_data import LabeledData
 from tqdm import tqdm
 
 import deeplabcut.compat as compat
@@ -43,29 +44,39 @@ from .trainingsetmanipulation import (
 
 
 def format_multianimal_training_data(
-    df,
+    labels: LabeledData,
     train_inds,
     project_path,
     n_decimals=2,
 ):
+    """Format labels as the multi-animal training data stored in the shuffle's pickle.
+
+    Each training frame becomes ``{"image": frame path parts, "size": image shape, "joints": {i: rows}}``, where
+    ``i`` is an individual's position in ``labels.descriptor.individuals`` (single-animal labels have one), and
+    unique bodyparts, if any, form one more entry after the individuals. Each row is ``(joint id, x, y)``: joint ids
+    ``0..n_bodyparts-1`` are the bodyparts, and unique bodyparts follow them. Missing keypoints and keypoints outside
+    the image are dropped, and so are frames left with none.
+
+    Args:
+        labels: The labels to format.
+        train_inds: Positions in ``labels.frames`` of the training frames.
+        project_path: The project root the frame paths are relative to.
+        n_decimals: Decimals to round coordinates to.
+    """
     train_data = []
-    nrows = df.shape[0]
-    filenames = df.index.to_list()
-    n_bodyparts = df.columns.get_level_values("bodyparts").unique().size
-    individuals = df.columns.get_level_values("individuals")
-    n_individuals = individuals.unique().size
-    mask_single = individuals.str.contains("single")
-    n_animals = n_individuals - 1 if np.any(mask_single) else n_individuals
-    array = np.full((nrows, n_individuals, n_bodyparts, 3), fill_value=np.nan, dtype=np.float32)
+    arrays = labels.to_arrays()
+    filenames = arrays.frames
+    multi = arrays.per_individual()  # (frames, individuals, bodyparts, 2)
+    unique = arrays.unique()  # (frames, unique bodyparts, 2)
+    n_animals, n_multibodyparts = multi.shape[1:3]
+    n_uniquebodyparts = unique.shape[1]
+    n_bodyparts = n_multibodyparts + n_uniquebodyparts
+    n_individuals = n_animals + (1 if n_uniquebodyparts else 0)
+    array = np.full((len(filenames), n_individuals, n_bodyparts, 3), fill_value=np.nan, dtype=np.float32)
     array[..., 0] = np.arange(n_bodyparts)
-    temp = df.to_numpy()
-    temp_multi = temp[:, ~mask_single].reshape((nrows, n_animals, -1, 2))
-    n_multibodyparts = temp_multi.shape[2]
-    array[:, :n_animals, :n_multibodyparts, 1:] = temp_multi
-    if n_animals != n_individuals:  # There is a unique individual
-        n_uniquebodyparts = n_bodyparts - n_multibodyparts
-        temp_single = np.reshape(temp[:, mask_single], (nrows, 1, n_uniquebodyparts, 2))
-        array[:, -1:, -n_uniquebodyparts:, 1:] = temp_single
+    array[:, :n_animals, :n_multibodyparts, 1:] = multi
+    if n_uniquebodyparts:  # Unique bodyparts form one more entry, after the individuals
+        array[:, -1, -n_uniquebodyparts:, 1:] = unique
     array = np.round(array, decimals=n_decimals)
     for i in tqdm(train_inds):
         filename = filenames[i]
@@ -278,7 +289,6 @@ def create_multianimaltraining_dataset(
 
     # Loading metadata from config file:
     cfg = ProjectConfig.from_any(config, repair_path=True)
-    scorer = cfg["scorer"]
     project_path = cfg["project_path"]
     # Create path for training sets & store data there
     trainingsetfolder = auxiliaryfunctions.get_training_set_folder(cfg)
@@ -293,7 +303,7 @@ def create_multianimaltraining_dataset(
     Data = merge_annotateddatasets(cfg, full_training_path)
     if Data is None:
         return
-    Data = Data[scorer]
+    labels = LabeledData.from_wide_df(Data)
 
     if net_type is None:  # loading & linking pretrained models
         net_type = cfg.get("default_net_type", "dlcrnet_ms5")
@@ -369,7 +379,7 @@ def create_multianimaltraining_dataset(
         splits = []
         for shuffle in Shuffles:  # Creating shuffles starting from 1
             for train_frac in cfg["TrainingFraction"]:
-                train_inds, test_inds = SplitTrials(range(len(Data)), train_frac)
+                train_inds, test_inds = SplitTrials(range(len(labels.frames)), train_frac)
                 splits.append((train_frac, shuffle, (train_inds, test_inds)))
     else:
         if len(trainIndices) != len(testIndices) != len(Shuffles):
@@ -404,7 +414,7 @@ def create_multianimaltraining_dataset(
 
         # Make training file!
         data = format_multianimal_training_data(
-            Data,
+            labels,
             trainIndices,
             cfg["project_path"],
             numdigits,

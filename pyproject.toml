@@ -30,6 +30,7 @@ classifiers = [
 ]
 dependencies = [
   "albumentations<=1.4.3",
+  "dlccore @ git+https://github.com/DeepLabCut/dlccore@cy/io-long-model", # TEMP
   "dlclibrary>=0.0.12",
   "einops",
   "filelock>=3.12,<4.2",

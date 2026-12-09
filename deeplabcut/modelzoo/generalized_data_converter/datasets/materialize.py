@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import scipy.io as sio
+from dlccore.io.labeled_data import LabeledData
 
 import deeplabcut.compat as compat
 from deeplabcut.core.config import ProjectConfig, normalize_for_serialization, write_project_config
@@ -418,12 +419,8 @@ def _generic2madlc(
 
     len(bodyparts)
 
-    if "individuals" not in dlc_df.columns.names:
-        old_idx = dlc_df.columns.to_frame()
-        old_idx.insert(0, "individuals", "")
-        dlc_df.columns = pd.MultiIndex.from_frame(old_idx)
-
-    data = format_multianimal_training_data(dlc_df, trainIndices, cfg["project_path"])
+    # Single-animal labels are formatted as one individual
+    data = format_multianimal_training_data(LabeledData.from_wide_df(dlc_df), trainIndices, cfg["project_path"])
 
     datafilename = datafilename.with_suffix(".pickle")
 

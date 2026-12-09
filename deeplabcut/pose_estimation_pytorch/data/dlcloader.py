@@ -20,11 +20,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import scipy.io as sio
+from dlccore.io.labeled_data import LabeledData
 
 import deeplabcut.utils.auxiliaryfunctions as af
 from deeplabcut.core.config import ProjectConfig
 from deeplabcut.core.engine import Engine
-from deeplabcut.generate_training_dataset.trainingsetmanipulation import drop_likelihood_columns
 from deeplabcut.pose_estimation_pytorch.config import MethodType
 from deeplabcut.pose_estimation_pytorch.data.base import Loader
 from deeplabcut.pose_estimation_pytorch.data.dataset import PoseDatasetParameters
@@ -365,22 +365,34 @@ class DLCLoader(Loader):
     @staticmethod
     def to_coco(
         project_root: str | Path,
-        df: pd.DataFrame,
+        df: pd.DataFrame | LabeledData,
         parameters: PoseDatasetParameters,
     ) -> dict:
-        """Convert a DeepLabCut annotation DataFrame to a COCO-like dict.
+        """Convert DeepLabCut labels to a COCO-like dict.
+
+        Individuals are matched to ``parameters.individuals`` by name. Unique bodyparts are one annotation per image,
+        with category 2, individual ``"single"`` and individual id -1.
 
         Args:
             project_root: the path to the project root
-            df: the DLC-format annotation dataframe to convert to a COCO-format dict
+            df: the labels, or a DLC-format annotation dataframe, to convert to a COCO-format dict
             parameters: the parameters for pose estimation
 
         Returns:
             the coco format data
-        """
-        df = drop_likelihood_columns(df)
 
-        with_individuals = "individuals" in df.columns.names
+        Raises:
+            ValueError: If the labels are single-animal but the parameters describe a multi-animal project, or the
+                dataframe is not labeled data.
+            KeyError: If the parameters name an individual, or unique bodyparts, that the labels do not have.
+        """
+        labels = df if isinstance(df, LabeledData) else LabeledData.from_wide_df(df)
+        descriptor = labels.descriptor
+        arrays = labels.to_arrays()
+        per_individual = arrays.per_individual()  # (frames, individuals, bodyparts, 2); likelihood is not in xy
+        unique = arrays.unique()  # (frames, unique bodyparts, 2)
+
+        with_individuals = descriptor.multi_animal
         if not with_individuals and (len(parameters.individuals) > 1 or len(parameters.unique_bpts) > 0):
             raise ValueError(
                 "The DataFrame contains single-animal annotations (for a single, "
@@ -408,12 +420,20 @@ class DLCLoader(Loader):
                 }
             )
 
+        if len(parameters.unique_bpts) > 0 and not descriptor.unique_bodyparts:
+            raise KeyError(f"The parameters list unique bodyparts {parameters.unique_bpts}; the labels have none.")
+        positions = {}
+        if with_individuals:
+            missing = [idv for idv in parameters.individuals if idv not in descriptor.individuals]
+            if missing:
+                raise KeyError(f"The labels have no individuals {missing}; they have {list(descriptor.individuals)}.")
+            positions = {idv: descriptor.individuals.index(idv) for idv in parameters.individuals}
+
         anns, images = [], []
         base_path = Path(project_root)
-        for idx, row in df.iterrows():
+        for frame_position, frame in enumerate(arrays.frames):
             image_id = len(images) + 1
-            rel_path = Path(*idx) if isinstance(idx, tuple) else Path(str(idx))
-            path = str(base_path / rel_path)
+            path = str(base_path.joinpath(*frame))
             _, height, width = read_image_shape_fast(path)
             images.append(
                 {
@@ -427,15 +447,14 @@ class DLCLoader(Loader):
             for idv_idx, idv in enumerate(individuals):
                 category_id = 1
                 individual_id = idv_idx
-                if with_individuals:
-                    if idv == "single":
-                        category_id = 2
-                        individual_id = -1
-                    data = row.xs(idv, level="individuals")
-                else:
-                    data = row
-
-                raw_keypoints = data.to_numpy().reshape((-1, 2))
+                if idv_idx == len(parameters.individuals):  # the entry added for unique bodyparts
+                    category_id = 2
+                    individual_id = -1
+                    raw_keypoints = unique[frame_position]
+                elif with_individuals:
+                    raw_keypoints = per_individual[frame_position, positions[idv]]
+                else:  # single-animal labels have one individual
+                    raw_keypoints = per_individual[frame_position, 0]
                 keypoints = np.zeros((len(raw_keypoints), 3))
                 keypoints[:, :2] = raw_keypoints
                 is_visible = np.logical_and(
