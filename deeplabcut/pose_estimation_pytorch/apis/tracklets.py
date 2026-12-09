@@ -31,6 +31,7 @@ from deeplabcut.pose_estimation_pytorch.apis.utils import (
     parse_snapshot_index_for_analysis,
 )
 from deeplabcut.pose_estimation_pytorch.data.dlcloader import DLCLoader
+from deeplabcut.pose_estimation_pytorch.runners.shelving import frame_key, frame_key_width
 from deeplabcut.utils.auxfun_videos import collect_video_paths
 
 
@@ -146,7 +147,9 @@ def convert_detections2tracklets(
         data_prefix = video_name + dlc_scorer
         data_filename = output_path / (data_prefix + ".h5")
         print(f"Loading From {data_filename}")
-        data, metadata = auxfun_multianimal.LoadFullMultiAnimalData(str(data_filename))
+        with auxiliaryfunctions.open_full_data(data_filename.with_name(data_prefix + "_full.pickle")) as full_data:
+            header = full_data["metadata"]
+        metadata = auxiliaryfunctions.read_pickle(data_filename.with_name(data_prefix + "_meta.pickle"))
         if track_method == "ellipse":
             method = "el"
         elif track_method == "box":
@@ -174,9 +177,9 @@ def convert_detections2tracklets(
                 assemblies_data=assemblies_data,
                 track_method=track_method,
                 inference_cfg=inference_cfg,
-                joints=data["metadata"]["all_joints_names"],
+                joints=header["all_joints_names"],
                 scorer=metadata["data"]["Scorer"],
-                num_frames=data["metadata"]["nframes"],
+                num_frames=header["nframes"],
                 ignore_bodyparts=ignore_bodyparts,
                 unique_bodyparts=cfg["uniquebodyparts"],
                 identity_only=identity_only,
@@ -256,6 +259,7 @@ def build_tracklets(
         multi_bpts = list(set(joints).difference(unique_bodyparts or []))
         keep = set(multi_bpts).difference(ignore_bodyparts or [])
         keep_inds = sorted(multi_bpts.index(bpt) for bpt in keep)
+        key_width = frame_key_width(num_frames)
         for index in tqdm(range(num_frames)):
             assemblies = assemblies_data.get(index)
             if assemblies is None or len(assemblies) == 0:
@@ -291,8 +295,7 @@ def build_tracklets(
                     xy = animals[:, keep_inds, :2]
                 trackers = mot_tracker.track(xy)
 
-            strwidth = int(np.ceil(np.log10(num_frames)))
-            imname = "frame" + str(index).zfill(strwidth)
+            imname = frame_key(index, key_width)
             trackingutils.fill_tracklets(tracklets, trackers, animals, imname)
 
     return tracklets
