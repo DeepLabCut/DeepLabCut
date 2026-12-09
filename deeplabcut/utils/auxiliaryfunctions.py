@@ -20,11 +20,14 @@ Licensed under GNU Lesser General Public License v3.0
 
 from __future__ import annotations
 
+import dbm
 import logging
 import os
 import pickle
-from collections.abc import Sequence
-from pathlib import Path
+import shelve
+from collections.abc import Generator, Mapping, Sequence
+from contextlib import contextmanager
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import pandas as pd
 
@@ -139,10 +142,114 @@ def attempt_to_make_folder(foldername, recursive=False):
         foldername.mkdir(exist_ok=True, parents=True)
 
 
+_FOREIGN_PATH_NAME, _FOREIGN_PATH_TYPE = (
+    ("PosixPath", PurePosixPath) if os.name == "nt" else ("WindowsPath", PureWindowsPath)
+)
+
+
+class _PortableUnpickler(pickle.Unpickler):
+    """Unpickler loading paths pickled on another OS as pure paths."""
+
+    def find_class(self, module, name):
+        # Python 3.13+ pickles paths from ``pathlib._local``
+        if module in ("pathlib", "pathlib._local") and name == _FOREIGN_PATH_NAME:
+            return _FOREIGN_PATH_TYPE
+        return super().find_class(module, name)
+
+
 def read_pickle(filename):
-    """Read the pickle file."""
+    """Read the pickle file.
+
+    Paths pickled on another OS are loaded as ``PurePosixPath`` or ``PureWindowsPath``.
+    """
     with Path(filename).open("rb") as handle:
-        return pickle.load(handle)
+        return _PortableUnpickler(handle).load()
+
+
+_DBM_SUFFIXES = (".db", ".pag", ".dir", ".dat", ".bak")
+
+
+def _read_full_data(path: str | Path) -> Mapping:
+    """Reads a full data file (``*_full.pickle``), whether it is a pickle or a shelf.
+
+    Args:
+        path: The path to the ``*_full.pickle`` file.
+
+    Returns:
+        A dict for pickles; shelves are opened read-only and lazily (caller closes).
+
+    Raises:
+        FileNotFoundError: If there is no file at the given path.
+    """
+    path = Path(path)
+    kind = full_data_format(path)
+    if kind is None:
+        raise FileNotFoundError(f"No full data found at {path}")
+    if kind == "":
+        return read_pickle(path)
+    return shelve.open(str(path), flag="r")
+
+
+@contextmanager
+def open_full_data(path: str | Path) -> Generator[Mapping]:
+    """Opens a full data file (``*_full.pickle``), whether it is a pickle or a shelf.
+
+    Args:
+        path: The path to the ``*_full.pickle`` file.
+
+    Yields:
+        The data, as a dict for pickle files and as a read-only shelf otherwise.
+
+    Raises:
+        FileNotFoundError: If there is no file at the given path.
+    """
+    data = _read_full_data(path)
+    try:
+        yield data
+    finally:
+        if isinstance(data, shelve.Shelf):
+            data.close()
+
+
+def full_data_format(path: str | Path) -> str | None:
+    """Gets the format of a full data file (``*_full.pickle``).
+
+    Args:
+        path: The path to the ``*_full.pickle`` file.
+
+    Returns:
+        None        if there is no file at the given path
+        ""          if it is not a dbm database
+        dbm module  else
+    """
+    return dbm.whichdb(str(path))
+
+
+def remove_full_data(path: str | Path) -> None:
+    """Removes a full data file (``*_full.pickle``), including all files of a shelf.
+
+    Args:
+        path: The path to the ``*_full.pickle`` file.
+    """
+    path = Path(path)
+    for file in (path, *(path.with_name(path.name + suffix) for suffix in _DBM_SUFFIXES)):
+        file.unlink(missing_ok=True)
+
+
+def load_full_data(path: str | Path) -> dict:
+    """Loads a full data file (``*_full.pickle``) entirely into memory.
+
+    Args:
+        path: The path to the ``*_full.pickle`` file.
+
+    Returns:
+        A dict copy of the data, whether the file is a pickle or a shelf.
+
+    Raises:
+        FileNotFoundError: If there is no file at the given path.
+    """
+    with open_full_data(path) as full_data:
+        return dict(full_data)
 
 
 def write_pickle(filename, data):
@@ -559,7 +666,7 @@ def check_if_post_processing(folder, vname, DLCscorer, DLCscorerlegacy, suffix="
 
 
 def check_if_not_analyzed(destfolder, vname, DLCscorer, DLCscorerlegacy, flag="video"):
-    h5files = collect_video_paths(destfolder, extensions=".h5")
+    h5files = collect_video_paths(destfolder, extensions=".h5", warn_on_unsupported_ext=False)
     if not len(h5files):
         dataname = Path(destfolder) / (vname + DLCscorer + ".h5")
         return True, dataname, DLCscorer
@@ -604,11 +711,15 @@ def find_video_full_data(folder, videoname, scorer):
         folder=folder,
         start_patterns={videoname + scorer, videoname + scorer_legacy},
         contain_patterns={"full"},
-        end_patterns={"pickle"},
+        end_patterns={"pickle", *(f"pickle{suffix}" for suffix in _DBM_SUFFIXES)},
     )
     if not full_files:
         raise FileNotFoundError(f"No full data found in {folder} for video {videoname} and scorer {scorer}.")
-    return full_files[0]
+
+    full_file = full_files[0]
+    if full_file.suffix in _DBM_SUFFIXES:
+        full_file = full_file.with_name(full_file.name.removesuffix(full_file.suffix))
+    return full_file
 
 
 def find_video_metadata(folder, videoname: str, scorer: str):
@@ -630,7 +741,7 @@ def load_video_metadata(folder, videoname, scorer):
 
 
 def load_video_full_data(folder, videoname, scorer):
-    return read_pickle(find_video_full_data(folder, videoname, scorer))
+    return load_full_data(find_video_full_data(folder, videoname, scorer))
 
 
 def find_analyzed_data(folder, videoname: str, scorer: str, filtered=False, track_method=""):
@@ -640,7 +751,7 @@ def find_analyzed_data(folder, videoname: str, scorer: str, filtered=False, trac
     tracker = TRACK_METHODS.get(track_method, "")
 
     candidates = []
-    for file in collect_video_paths(folder, extensions=".h5"):
+    for file in collect_video_paths(folder, extensions=".h5", warn_on_unsupported_ext=False):
         stem = file.stem.replace("_filtered", "")
         starts_by_scorer = file.name.startswith((videoname + scorer, videoname + scorer_legacy))
         if tracker:

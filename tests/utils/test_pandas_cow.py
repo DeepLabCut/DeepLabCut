@@ -13,12 +13,23 @@
 surfaces mutation patterns that should be guarded by ``copy=True``.
 """
 
+# NOTE: @C-Achard 2026-09-04 : [CLEANUP-COLLECTEDDATA-FIXTURES] _make_dlc_df below is another variant of the
+# CollectedData frame that at least six test modules each build for themselves, this one without a row
+# index. Reuse target: the collected_data fixture in tests/utils/test_skeleton.py, once it
+# is promoted to a shared conftest.
 import numpy as np
 import pandas as pd
 import pytest
+from packaging.version import Version
 
 from deeplabcut.utils.pandas_future_mode import (
     configure_pandas_future_if_enabled,
+)
+
+# Future mode refuses to run outside pandas 2.3.x (e.g. the pandas floor or pandas 3 canary cells).
+pytestmark = pytest.mark.skipif(
+    not Version("2.3") <= Version(pd.__version__) < Version("3"),
+    reason="pandas future mode requires pandas 2.3.x",
 )
 
 # ---------------------------------------------------------------------------
@@ -26,10 +37,20 @@ from deeplabcut.utils.pandas_future_mode import (
 # ---------------------------------------------------------------------------
 
 
+@pytest.fixture(autouse=True)
+def _restore_pandas_options():
+    """Globally avoid pandas options change leak."""
+    with pd.option_context(
+        "future.infer_string",
+        pd.get_option("future.infer_string"),
+        "mode.copy_on_write",
+        pd.get_option("mode.copy_on_write"),
+    ):
+        yield
+
+
 def _configure_cow_true(monkeypatch) -> None:
     """Configure pandas CoW via the DLC future-mode machinery."""
-    monkeypatch.setattr(pd.options.future, "infer_string", pd.options.future.infer_string)
-    monkeypatch.setattr(pd.options.mode, "copy_on_write", pd.options.mode.copy_on_write)
     monkeypatch.setenv("DLC_PANDAS_FUTURE", "1")
     configure_pandas_future_if_enabled()
 

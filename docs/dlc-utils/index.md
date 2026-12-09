@@ -1,9 +1,10 @@
 ---
 deeplabcut:
-  last_metadata_updated: '2026-05-06'
+  last_metadata_updated: '2026-11-26'
   last_verified: '2026-05-06'
   verified_for: 3.0.0rc14
   ignore: false
+  last_content_updated: '2026-11-05'
 ---
 
 # DeepLabCut-Utils - Community contributions
@@ -53,6 +54,16 @@ The DeepLabCut repository can also be used as a sibling checkout together with:
 In that local layout, `XROMM_DLCTools` uses the optional `dlc` dependency group to import this checkout directly, and its baseline harness runs both a DeepLabCut smoke scenario and a broader end-to-end local workflow integration scenario.
 
 See {ref}`file:xamalab-dlc-integration` for the local integration notes and exact commands.
+
+## Fish swimming kinematics and reliable observation duration
+
+> Contributed by [@Denny-Hwang](https://github.com/Denny-Hwang)
+
+Derive swimming-kinematics metrics (tail-beat frequency, swimming speed, body curvature, and a day/night index) from single-animal DeepLabCut pose tracks of fish, and use the Spearman–Brown reliability formula to estimate how long you need to record before each metric is stable. Adapted from Hwang et al. (2026), *Ecological Informatics* 95, 103760.
+
+- [Reference code: `FishML_Observation_to_Replication`](https://github.com/Denny-Hwang/FishML_Observation_to_Replication)
+
+See {ref}`file:fish-swimming-kinematics` for the full recipe.
 
 ## Using your DLC outputs, loading, simple ROI analysis, visualization examples
 

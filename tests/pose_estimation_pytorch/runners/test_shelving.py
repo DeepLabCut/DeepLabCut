@@ -18,6 +18,8 @@ import pytest
 from deeplabcut.pose_estimation_pytorch.runners.shelving import (
     ShelfReader,
     ShelfWriter,
+    frame_key,
+    read_frame_key_width,
 )
 
 POSE_CFG = {
@@ -50,11 +52,30 @@ def test_open_close_roundtrip(tmp_path):
     writer.open()
     writer.add_prediction(_make_bodyparts())
     writer.close()
+    assert writer.frames_written == 1
 
     reader = ShelfReader(path)
     reader.open()
     assert "metadata" in reader.keys()
     assert "frame00000" in reader.keys()
+    reader.close()
+
+
+@pytest.mark.parametrize("num_frames", [None, 0, 10])
+def test_close_without_predictions_reports_zero_frames(tmp_path, num_frames):
+    """Readers iterate over ``nframes``: it must not report frames that were never
+    written, e.g. for a video from which no frame could be read."""
+    path = tmp_path / "shelf"
+    writer = ShelfWriter(POSE_CFG, path, num_frames=num_frames)
+    writer.open()
+    writer.close()
+
+    assert writer.frames_written == 0
+
+    reader = ShelfReader(path)
+    reader.open()
+    assert reader["metadata"]["nframes"] == 0
+    assert reader.keys() == ["metadata"]
     reader.close()
 
 
@@ -73,6 +94,39 @@ def test_key_str_width(tmp_path, num_frames, width):
     expected_key = "frame" + "0".zfill(width)
     assert expected_key in reader.keys()
     reader.close()
+
+
+def test_read_frame_key_width_uses_stored_width(tmp_path):
+    """The key width follows the frame count given to the writer, not the number of
+    frames that were written, so readers must not recompute it from the keys."""
+    writer = ShelfWriter(POSE_CFG, tmp_path / "shelf", num_frames=1000)
+    writer.open()
+    for _ in range(3):
+        writer.add_prediction(_make_bodyparts())
+    writer.close()
+
+    reader = ShelfReader(tmp_path / "shelf")
+    reader.open()
+    width = read_frame_key_width(reader)
+    assert width == 3
+    assert all(frame_key(i, width) in reader.keys() for i in range(3))
+    reader.close()
+
+
+@pytest.mark.parametrize(
+    "data,width",
+    [
+        ({"metadata": {}, "frame007": {}}, 3),
+        ({"metadata": {"key_str_width": None}, "frame7": {}}, 1),
+        ({"metadata": {}}, 1),
+        # TensorFlow feature shelves have frame keys but no metadata entry
+        ({"frame07": {}, "frame08": {}}, 2),
+        # zfill does not truncate, so later frames can have longer keys
+        ({"frame100": {}, "frame99": {}}, 2),
+    ],
+)
+def test_read_frame_key_width_without_stored_width(data, width):
+    assert read_frame_key_width(data) == width
 
 
 # -- data shape ---------------------------------------------------------------

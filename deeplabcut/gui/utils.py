@@ -16,7 +16,7 @@ import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6 import QtCore, QtNetwork
+from qtpy import QtCore, QtNetwork
 
 try:
     from packaging.version import InvalidVersion, Version
@@ -69,7 +69,9 @@ def move_to_separate_thread(func: Callable, capture_outputs: bool = False):
     else:
         worker = Worker(func)
 
-    worker.finished.connect(worker.deleteLater)
+    # No ``worker.finished.connect(worker.deleteLater)``: deleting the worker on its own thread
+    # takes a Qt connection lock and then the GIL, which deadlocks with the GUI thread connecting
+    # signals. Callers keep the worker in ``self.worker``, so Python frees it on the GUI thread.
     worker.moveToThread(thread)
     thread.started.connect(worker.run)
 
@@ -271,6 +273,11 @@ def _package_specs_for_update(packages: list[str]) -> list[str]:
     return specs
 
 
+def _requirement_name(spec: str) -> str:
+    """Return the distribution name of a package spec, dropping any extras."""
+    return spec.split("[", 1)[0].strip()
+
+
 def _build_update_commands(packages: list[str]) -> list[tuple[str, str, list[str]]]:
     """Build installer commands, ordered from preferred to fallback.
 
@@ -287,11 +294,12 @@ def _build_update_commands(packages: list[str]) -> list[tuple[str, str, list[str
 
     uv = shutil.which("uv")
     if uv:
+        upgrade_args = [arg for spec in specs for arg in ("--upgrade-package", _requirement_name(spec))]
         commands.append(
             (
                 "uv",
                 uv,
-                ["pip", "install", "--python", sys.executable, "-U", *specs],
+                ["pip", "install", "--python", sys.executable, *upgrade_args, *specs],
             )
         )
 

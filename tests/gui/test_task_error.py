@@ -9,12 +9,12 @@
 
 import pytest
 
-pytest.importorskip("PySide6")
+pytest.importorskip("qtpy.QtWidgets")
 pytest.importorskip("pytestqt")
 
 
 from pydantic import ValidationError
-from PySide6 import QtWidgets
+from qtpy import QtWidgets
 
 from deeplabcut.core.config import ProjectConfig
 
@@ -40,7 +40,7 @@ class TestShowTaskError:
                 captured["exec_called"] = True
                 return 0
 
-        monkeypatch.setattr(QtWidgets, "QMessageBox", _Box)
+        monkeypatch.setattr("deeplabcut.gui.window.QMessageBox", _Box)
         return captured
 
     def test_generic_error_shows_task_failed_dialog(
@@ -49,7 +49,7 @@ class TestShowTaskError:
         """Non-config exceptions get a generic 'Task failed' dialog."""
         config_path = tmp_path / "config.yaml"
         write_project_config(config_path, tmp_path)
-        main_window.config = str(config_path)
+        main_window.config_path = config_path
 
         main_window.show_task_error(ValueError("config is empty or null"))
 
@@ -67,7 +67,7 @@ class TestShowTaskError:
         """Config validation errors show an 'Open configuration' button."""
         config_path = tmp_path / "config.yaml"
         write_project_config(config_path, tmp_path)
-        main_window.config = str(config_path)
+        main_window.config_path = config_path
 
         error = _make_validation_error({"multianimalproject": "banana"})
 
