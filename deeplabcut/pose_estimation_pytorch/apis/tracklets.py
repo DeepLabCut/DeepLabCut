@@ -218,7 +218,9 @@ def build_tracklets(
             stacklevel=2,
         )
     keep_inds = [i for i, bpt in enumerate(multi_bpts) if bpt not in ignored]
-    if not keep_inds:
+    # Only the geometric trackers use `keep_inds`
+    uses_keep_inds = inference_cfg["topktoretain"] != 1 and not identity_only
+    if uses_keep_inds and not keep_inds:
         raise ValueError("`ignore_bodyparts` excludes every multi-animal bodypart; nothing is left to track.")
 
     if track_method == "box":

@@ -193,3 +193,19 @@ def test_build_tracklets_rejects_ignoring_every_bodypart():
             num_frames=3,
             ignore_bodyparts=["nose", "ear"],
         )
+
+
+@pytest.mark.parametrize("topktoretain, identity_only", [(1, False), (2, True)])
+def test_build_tracklets_allows_ignoring_every_bodypart_without_geometric_tracking(topktoretain, identity_only):
+    tracklets = build_tracklets(
+        assemblies_data=_synthetic_assemblies(2),
+        track_method="ellipse",
+        inference_cfg={**TRACKING_CFG, "topktoretain": topktoretain},
+        joints=["nose", "ear"],
+        scorer="DLC",
+        num_frames=3,
+        ignore_bodyparts=["nose", "ear"],
+        identity_only=identity_only,
+    )
+
+    assert "header" in tracklets
