@@ -1,7 +1,7 @@
 ---
 deeplabcut:
-  last_content_updated: '2026-02-10'
-  last_metadata_updated: '2026-03-06'
+  last_content_updated: '2026-11-23'
+  last_metadata_updated: '2026-12-08'
   ignore: false
 ---
 
