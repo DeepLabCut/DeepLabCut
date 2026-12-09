@@ -75,13 +75,22 @@ def check_for_weights(modeltype, parent_path) -> str:
     return str(model_path)
 
 
+class PretrainedWeightsDownloadError(RuntimeError):
+    """Raised when ImageNet-pretrained TensorFlow weights cannot be downloaded."""
+
+
 def download_weights(modeltype, model_path):
     """Downloads the ImageNet pretrained weights for ResNets, MobileNets et al.
 
     from TensorFlow...
+
+    Raises:
+        PretrainedWeightsDownloadError: If the download fails, for example because
+            the upstream host no longer serves the weights.
     """
     import tarfile
-    import urllib
+    import urllib.error
+    import urllib.request
     from io import BytesIO
 
     target_dir = model_path.parents[0]
@@ -93,7 +102,15 @@ def download_weights(modeltype, model_path):
         else:
             url = neturls[modeltype]
         print(f"Downloading a ImageNet-pretrained model from {url}....")
-        response = urllib.request.urlopen(url)
+        try:
+            response = urllib.request.urlopen(url)
+        except (urllib.error.URLError, TimeoutError) as err:
+            expected = target_dir / MODELTYPE_FILEPATH_MAP[modeltype].relative_to(MODEL_BASE_PATH)
+            raise PretrainedWeightsDownloadError(
+                f"Could not download the ImageNet-pretrained weights for '{modeltype}' from {url} ({err}).\n"
+                f"Place the checkpoint files ('{expected.name}*') in '{expected.parent}' yourself, "
+                "or use 'resnet_50' or the PyTorch engine instead."
+            ) from err
         with tarfile.open(fileobj=BytesIO(response.read()), mode="r:gz") as tar:
             tar.extractall(path=target_dir)
     except KeyError:
