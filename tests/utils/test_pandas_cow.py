@@ -20,9 +20,16 @@ surfaces mutation patterns that should be guarded by ``copy=True``.
 import numpy as np
 import pandas as pd
 import pytest
+from packaging.version import Version
 
 from deeplabcut.utils.pandas_future_mode import (
     configure_pandas_future_if_enabled,
+)
+
+# Future mode refuses to run outside pandas 2.3.x (e.g. the pandas floor or pandas 3 canary cells).
+pytestmark = pytest.mark.skipif(
+    not Version("2.3") <= Version(pd.__version__) < Version("3"),
+    reason="pandas future mode requires pandas 2.3.x",
 )
 
 # ---------------------------------------------------------------------------

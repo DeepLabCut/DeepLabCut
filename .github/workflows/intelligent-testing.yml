@@ -152,6 +152,7 @@ jobs:
           "include": [
             {"id":"resolve-py312","os":"ubuntu-latest","python-version":"3.12","extras":"","strict":"true"},
             {"id":"resolve-py310","os":"ubuntu-latest","python-version":"3.10","extras":"","strict":"true"},
+            {"id":"floor-py310","os":"ubuntu-latest","python-version":"3.10","extras":"","floor":"true","strict":"true"},
             {"id":"inplace-np2-py312","os":"ubuntu-latest","python-version":"3.12","extras":"","pip_overrides":"numpy>=2"},
             {"id":"inplace-np1-py312","os":"ubuntu-latest","python-version":"3.12","extras":"","pip_overrides":"numpy<2"},
             {"id":"matplotlib","os":"ubuntu-latest","python-version":"3.12","extras":"","pip_overrides":"matplotlib>=3.9","strict":"true"},
