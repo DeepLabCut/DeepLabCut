@@ -30,6 +30,8 @@ from deeplabcut.pose_estimation_pytorch.modelzoo.utils import (
 from deeplabcut.pose_estimation_pytorch.runners import InferenceRunner
 from deeplabcut.pose_estimation_pytorch.task import Task
 
+logger = logging.getLogger(__name__)
+
 
 def _build_humanbody_inference_runners(
     model_cfg: PoseConfig,
@@ -42,7 +44,7 @@ def _build_humanbody_inference_runners(
     customized_detector_checkpoint: str | Path | None,
 ) -> tuple[InferenceRunner, InferenceRunner, PoseConfig]:
     if customized_detector_checkpoint is not None:
-        logging.warning(
+        logger.warning(
             "customized_detector_checkpoint is ignored for superanimal_humanbody. "
             "A filtered torchvision detector runner is used instead."
         )
@@ -183,7 +185,7 @@ def create_superanimal_inference_runners(
     # is configured, the returned detector_runner will be None and callers should
     # provide bboxes in the pose input context.
     if Task(model_cfg["method"]) == Task.TOP_DOWN and detector_name is None and customized_detector_checkpoint is None:
-        logging.warning(
+        logger.warning(
             "Top-down model configured without a detector. "
             "Returning detector_runner=None; pass bboxes in pose input context."
         )

@@ -371,7 +371,7 @@ def get_video_list(filename, videopath, videtype):
             videos = [filename]
         else:
             videos = []
-            print("Video not found!", filename)
+            logger.warning(f"Video not found: {filename}")
     return videos
 
 
@@ -661,7 +661,7 @@ def check_if_post_processing(folder, vname, DLCscorer, DLCscorerlegacy, suffix="
             elif Path(tracks).is_file():  # May be a MA project with tracklets
                 return True, tracks.replace(".h5", f"{suffix}.h5"), tracks, DLCscorer
             else:
-                print("Video not analyzed -- Run analyze_videos first.")
+                logger.warning(f"{vname} was not analyzed; run analyze_videos first.")
                 return False, outdataname, sourcedataname, DLCscorer
 
 

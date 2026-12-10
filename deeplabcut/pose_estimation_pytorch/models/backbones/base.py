@@ -22,6 +22,8 @@ from huggingface_hub import hf_hub_download
 from deeplabcut.pose_estimation_pytorch.registry import Registry, build_from_cfg
 from deeplabcut.utils.auxiliaryfunctions import safe_resolve
 
+logger = logging.getLogger(__name__)
+
 BACKBONES = Registry("backbones", build_func=build_from_cfg)
 
 
@@ -119,7 +121,7 @@ class HuggingFaceWeightsMixin:
                 return model_path
             model_path.unlink()
 
-        logging.info(f"Downloading the pre-trained backbone to {model_path}")
+        logger.info(f"Downloading the pre-trained backbone to {model_path}")
         self.backbone_weight_folder.mkdir(exist_ok=True, parents=False)
         output_path = Path(hf_hub_download(self.repo_id, filename, cache_dir=self.backbone_weight_folder))
 

@@ -24,6 +24,7 @@ You can find the directory for your ffmpeg bindings by: "find / | grep ffmpeg" a
 from __future__ import annotations
 
 import argparse
+import logging
 import os
 
 ####################################################
@@ -53,6 +54,8 @@ from deeplabcut.utils.auxfun_videos import VideoWriter, collect_video_paths
 from deeplabcut.utils.video_processor import (
     VideoProcessorCV as vp,
 )  # used to CreateVideo
+
+logger = logging.getLogger(__name__)
 
 
 def get_segment_indices(bodyparts2connect, all_bpts):
@@ -1247,11 +1250,11 @@ def create_video_with_all_detections(
                             alpha,
                         )
                 except ValueError as err:  # No data stored for that particular frame
-                    print(n, f"no data: {err}")
+                    logger.warning(f"Frame {n} has no data: {err}")
                 try:
                     clip.save_frame(frame)
                 except Exception:
-                    print(n, "frame writing error.")
+                    logger.warning(f"Frame {n} could not be written.")
             clip.close()
         else:
             print("Detections already plotted, ", outputname)

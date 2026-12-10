@@ -130,7 +130,7 @@ class VideoEditor(DefaultTab):
 
     def log_video_stop(self, value):
         stop_time = time.strftime("%H:%M:%S", time.gmtime(value))
-        self.root.logger.info(f"Video start time set to {stop_time}")
+        self.root.logger.info(f"Video stop time set to {stop_time}")
 
     def log_rotation_angle(self, value):
         self.root.logger.info(f"Rotation angle set to {value}")

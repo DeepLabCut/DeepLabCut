@@ -22,6 +22,8 @@ import numpy as np
 from deeplabcut.pose_estimation_pytorch.data.preprocessor import Context
 from deeplabcut.pose_estimation_pytorch.post_processing.identity import assign_identity
 
+logger = logging.getLogger(__name__)
+
 
 class Postprocessor(ABC):
     """A post-processor can be called on the output of a model
@@ -424,7 +426,7 @@ class RemoveLowConfidenceBoxes(Postprocessor):
 
     def __init__(self, bbox_score_thresh: float):
         super().__init__()
-        logging.info("utilizing low confidence bbox filtering")
+        logger.info("utilizing low confidence bbox filtering")
         self.bbox_score_thresh = bbox_score_thresh
 
     def __call__(self, predictions: dict[str, np.ndarray], context: Context) -> tuple[dict[str, np.ndarray], Context]:

@@ -21,6 +21,7 @@ Licensed under GNU Lesser General Public License v3.0
 from __future__ import annotations
 
 import argparse
+import logging
 
 ####################################################
 # Dependencies
@@ -38,6 +39,8 @@ from deeplabcut.core import crossvalutils
 from deeplabcut.core.deprecation import renamed_parameter
 from deeplabcut.utils import auxfun_multianimal, auxiliaryfunctions, visualization
 from deeplabcut.utils.auxfun_videos import collect_video_paths
+
+logger = logging.getLogger(__name__)
 
 
 def Histogram(vector, color, bins, ax=None, linewidth=1.0):
@@ -276,7 +279,9 @@ def plot_trajectories(
     individuals = auxfun_multianimal.IntersectionofIndividualsandOnesGivenbyUser(cfg, displayedindividuals)
     Videos = collect_video_paths(videos, extensions=video_extensions)
     if not len(Videos):
-        print("No videos found. Make sure you passed a list of videos and that the video_extensions filter is right.")
+        logger.warning(
+            "No videos found. Make sure you passed a list of videos and that the video_extensions filter is right."
+        )
         return {}
 
     failures, multianimal_errors = [], []
