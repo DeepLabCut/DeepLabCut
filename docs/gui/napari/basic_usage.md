@@ -1,6 +1,6 @@
 ---
 deeplabcut:
-  last_content_updated: '2026-09-28'
+  last_content_updated: '2026-12-11'
   last_metadata_updated: '2026-09-28'
   ignore: false
   last_verified: '2026-09-28'
@@ -168,6 +168,7 @@ DeepLabCut uses the `.h5` file as the authoritative annotation file. CSVs and ma
 
 - Make sure the correct **Points** layer is selected before saving.
 - If several Points layers are selected at the same time, the plugin will not save them in order to avoid ambiguity.
+- If a save fails, a **Cannot save keypoints** message says so and nothing is written. See {ref}`sec:napari-dlc-cannot-save`.
 - If saving would overwrite existing annotations, the plugin will ask for confirmation.
   - Removing a keypoint that exists in the file counts as a **deletion**, and is listed separately in that confirmation.
   - This confirmation can be disabled by unchecking **Warn on overwrite** in the dock widget. **Deletions are then no longer reported either.**
@@ -253,6 +254,14 @@ If both a `CollectedData...` file and a `machinelabels...` file are present:
 The refined annotations will be merged into `CollectedData...`.
 
 If only `machinelabels...` is present, saving refinements will still create a new `CollectedData...` target.
+
+After saving the `machinelabels` layer, the `CollectedData...` file is opened as a new labels layer, unless a layer for it is already open.
+In that case the layer is updated with the saved keypoints instead.
+A message will indicate which file and layer were updated.
+
+```{important}
+Saving the `machinelabels` layer can only **add or update** labels in `CollectedData...`. To delete keypoints, edit and save the `CollectedData...` layer.
+```
 
 ```{important}
 Saving a `machinelabels...` layer does **not** overwrite the machine labels file itself.

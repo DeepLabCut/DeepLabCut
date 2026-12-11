@@ -4,7 +4,7 @@ deeplabcut:
   last_verified: '2026-09-28'
   verified_for: 3.0.2
   ignore: false
-  last_content_updated: '2026-09-28'
+  last_content_updated: '2026-12-11'
 ---
 
 (file:napari-dlc-troubleshooting)=
@@ -80,6 +80,16 @@ Restore the frame in the folder, or remove its row:
 
 The folder was opened twice. Both layers would save to the same file, so
 the second copy is closed automatically.
+
+(sec:napari-dlc-cannot-save)=
+
+## "Cannot save keypoints"
+
+Nothing was saved; keep napari open so your changes are not lost.
+
+- **"The labels file lists different images than the ones you have open"**: shows an image path from the labels file and the same image as opened in napari. If you opened the wrong folder, re-open from the right one and redo your changes there.
+  - Otherwise, please report it on [GitHub](https://github.com/DeepLabCut/napari-deeplabcut/issues) with the message.
+  - **"Your changes were not saved. Details are in the log."**: use **`Help -> Generate napari-dlc logs`** and include them when reporting the issue.
 
 (sec:napari-dlc-repair-wrong-folder)=
 

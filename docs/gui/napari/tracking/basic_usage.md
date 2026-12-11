@@ -4,7 +4,7 @@ deeplabcut:
   last_verified: '2026-09-28'
   verified_for: 3.0.2
   ignore: false
-  last_content_updated: '2026-09-28'
+  last_content_updated: '2026-12-11'
 ---
 
 (file:napari-dlc-tracking-basic-usage)=
@@ -29,6 +29,8 @@ The **Tracking Controls** widget is designed to help automate DeepLabCut annotat
 1. Inspect, refine, delete, and merge tracked results before exporting them back to DeepLabCut.
 
 > **Tracking is intended to accelerate annotation, and cannot replace manual review.**
+
+(sec:napari-tracking-requirements)=
 
 ## Requirements
 
@@ -69,6 +71,9 @@ If you do not have PyTorch installed, or if you are using the plugin without the
 pip install napari-deeplabcut[tracking]
 ```
 
+VimoTracker models also need `torchvision`, which the `[tracking]` extra does not install, as it could replace your PyTorch build and drop GPU support.
+Install the `torchvision` build that matches your installed PyTorch version, following the [PyTorch installation guide](https://pytorch.org/get-started/locally/).
+
 ## User interface
 
 <!-- Do we want an image that highlights which parts is which section below? -->
@@ -89,15 +94,15 @@ Use:
 
 ### 1. Model selection
 
-| Control         | Description                                             |
-| --------------- | ------------------------------------------------------- |
-| **Tracker**     | Selects the tracking backend from `AVAILABLE_TRACKERS`. |
-| **Info button** | Hover to see tracker-specific details.                  |
-
-<!-- More of a placeholder for future models, can be commented if preferred -->
+| Control         | Description                                                                                                                                |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Tracker**     | Selects the tracking model.                                                                                                                |
+| **Info button** | Hover or click to see the model's details, links and weight licence. A yellow outline marks a warning, please read before using the model. |
 
 ```{note}
-Available models may depend on your installation and optional dependencies.
+Model weights are downloaded automatically the first time a model is used.
+Before downloading, you will be shown the download size, source and licence.
+If a model needs something your environment lacks (package, GPU), you will be warned and tracking will not start.
 ```
 
 ### 2. Layer selection
@@ -108,6 +113,10 @@ Available models may depend on your installation and optional dependencies.
 | **Video**     | Image layer containing the video to track                |
 
 The widget automatically updates based on layer changes.
+
+```{tip}
+Long layer names are shortened in the dropdowns; hover to see the full name.
+```
 
 ### 3. Reference frame selection
 
@@ -307,17 +316,37 @@ Check that:
 - A video layer is selected.
 - A keypoint layer is selected.
 - Tracking is not already running.
+- No missing requirement for the selected model (see {ref}`sec:napari-tracking-models-attribution`).
+- The weights download dialog was not cancelled.
+
+### Out of memory during tracking with Cotracker 3 [Offline]
+
+Cotracker 3 [Offline] memory grows with the frame range.
+Track a shorter range, or switch to Cotracker 3 [Online].
 
 (sec:napari-tracking-models-attribution)=
 
 ## Models information and citation info
 
-### CoTracker3
+All models below are point trackers: they take the keypoints on the reference frame and track them through the selected frame range.
+Make sure to check the license and usage terms for each model before using it.
 
-> CoTracker is a fast transformer-based model that can track any point in a video. It brings to tracking some of the benefits of OpticalFlow.
+### Cotracker 3 [Online]
 
-- [Link to GitHub repository](https://github.com/facebookresearch/co-tracker)
+The default model. It tracks in sliding windows of 16 frames, so memory use does not grow with the number of frames, and tracking can be stopped between windows.
+It is slightly less accurate than the offline variant through occlusions, since each window only sees past frames.
+
+- [Paper](https://arxiv.org/abs/2410.11831) (Karaev et al., 2024), [project page](https://cotracker3.github.io/), [GitHub repository](https://github.com/facebookresearch/co-tracker)
 - [Citation information](https://github.com/facebookresearch/co-tracker#citing-cotracker)
+
+### Cotracker 3 [Offline]
+
+Uses the whole frame range at once. Same weights download, paper and citation as the online variant.
+
+```{warning}
+Memory grows with the number of frames. Long frame ranges may use all available GPU memory or RAM.
+Use Cotracker 3 [Online] for long ranges.
+```
 
 ```{admonition} Empirical observations
 ---
@@ -329,6 +358,24 @@ Please share any feedback or insights you have with us!
 - **Strengths:** fast on GPU, can output 10-100 frames of satisfactory tracking results, depending on difficulty.
 - **Limitations:** strong preference for continuous video frames; struggles with large gaps in frame indices (for example, automated DLC frame extraction via clustering, or uniform extraction with a large step size).
   Consider running tracking on the original video, then extracting frames with tracking/refined annotations directly.
+```
+
+### VimoTracker [Fast]
+
+A TAPNext++ student model distilled from VimoTracker [Cosmos].
+Downloads 978 MB of weights on first use, into the Hugging Face cache.
+Use the `VIMO_WEIGHTS` environment variable for custom weights path setting (see the [VimoTracker repository](https://github.com/CompVis/vimo-tracker)).
+Needs `torchvision` (see {ref}`sec:napari-tracking-requirements`).
+
+- [Paper](https://arxiv.org/abs/2612.13468) (Bauer and Ommer, 2026), [project page](https://compvis.github.io/vimo-tracker), [GitHub repository](https://github.com/CompVis/vimo-tracker)
+
+### VimoTracker [Cosmos]
+
+A tracker built on the Cosmos-Predict2.5-2B video model, with a refiner.
+Downloads 3.8 GB of weights on first use, stored as for VimoTracker [Fast]. Same paper and requirements as VimoTracker [Fast].
+
+```{important}
+Needs a CUDA GPU with bf16 support and about 13 GB of GPU memory. Not available for CPU.
 ```
 
 ## Limitations and future directions
@@ -344,7 +391,7 @@ Please share any feedback or insights you have with us!
 
 #### Future features
 
-- We currently only provide CoTracker3 as a model. It is, however, relatively easy to add new models to the plugin via the registry; feel free to ask if you would like to contribute a model or see a specific model added.
+- New models can be added to the plugin via the registry; feel free to ask if you would like to contribute a model or see a specific model added.
 - Generic napari saves or exports of tracking result layers are not part of the recommended DeepLabCut workflow. Tracking result layers are intermediate working layers; to preserve results in a DLC project-compatible way, merge them into a standard annotation layer and save that layer.
 - If there is demand, we may add support for saving and loading tracking layers as separate files in the DLC project folder.
 - If you have ideas for specific refinement tools, shortcuts, or other features that would be useful to add to the plugin, please share them with us.
