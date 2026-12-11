@@ -41,6 +41,59 @@ def _filter_config_videos(
     return videos
 
 
+def _load_intervals(
+    intervals: str | Path | dict[str | Path, Iterable[tuple[float, float]]],
+) -> dict[str, list[tuple[float, float]]]:
+    """Read intervals from a CSV file (columns ``video,start,end``) or a dict."""
+    if isinstance(intervals, dict):
+        return {str(k): [tuple(r) for r in v] for k, v in intervals.items()}
+
+    import pandas as pd
+
+    df = pd.read_csv(intervals)
+    missing = {"video", "start", "end"} - set(df.columns)
+    if missing:
+        raise ValueError(f"Intervals CSV is missing columns: {sorted(missing)}")
+    return {str(video): list(zip(g["start"], g["end"])) for video, g in df.groupby("video")}
+
+
+def _match_intervals(
+    video: str | Path,
+    intervals: dict[str, list[tuple[float, float]]],
+) -> list[tuple[float, float]] | None:
+    """Return the intervals for a video, matched by full path, file name or stem."""
+    video = Path(video)
+    for key, ranges in intervals.items():
+        key = Path(key)
+        if key == video or key.name == video.name or (not key.suffix and key.name == video.stem):
+            return ranges
+    return None
+
+
+def _intervals_to_index(
+    ranges: Iterable[tuple[float, float]],
+    fps: float,
+    nframes: int,
+    unit: str = "seconds",
+    step: int = 1,
+) -> "np.ndarray":
+    """Convert time intervals to sorted unique frame indices, clipped to the video."""
+    import numpy as np
+
+    scale = {"seconds": fps, "milliseconds": fps / 1000, "frames": 1}[unit]
+    index = []
+    for start, end in ranges:
+        if end <= start:
+            raise ValueError(f"Interval end must be after start, got ({start}, {end}).")
+        first = max(0, int(np.floor(start * scale)))
+        last = min(nframes, int(np.ceil(end * scale)))
+        index.append(np.arange(first, last, step))
+    index = np.unique(np.concatenate(index)) if index else np.array([], dtype=int)
+    if index.size == 0:
+        raise ValueError("No frames fall inside the given intervals.")
+    return index
+
+
 def select_cropping_area(config: str | Path, videos=None):
     """Interactively select the cropping area of all videos in the config. A user
     interface pops up with a frame to select the cropping parameters. Use the left click
@@ -101,6 +154,8 @@ def extract_frames(
     config3d=None,
     extracted_cam=0,
     videos_list: list[str | Path] | None = None,
+    intervals: str | Path | dict | None = None,
+    intervals_unit: str = "seconds",
 ):
     """Extract frames from videos in a DeepLabCut project.
 
@@ -172,6 +227,14 @@ def extract_frames(
             configuration keys are retained after matching. If ``None``, all
             configured videos applicable to the selected mode are processed.
             Defaults to ``None``.
+        intervals: Restrict ``"automatic"`` extraction to time intervals per
+            video. Either a CSV path with columns ``video,start,end`` or a
+            dict mapping videos to lists of ``(start, end)`` tuples. Videos
+            are matched by full path, file name or stem. Listed videos ignore
+            the config's ``start``/``stop``; unlisted videos use them as
+            before. Requires ``opencv=True``. Defaults to ``None``.
+        intervals_unit: Unit of ``intervals``: ``"seconds"``,
+            ``"milliseconds"`` or ``"frames"``. Defaults to ``"seconds"``.
 
     Returns:
         In ``"automatic"`` mode, a list of booleans with one entry for each
@@ -325,6 +388,12 @@ def extract_frames(
             raise Exception("Erroneous start or stop values. Please correct it in the config file.")
         if numframes2pick < 1 and not int(numframes2pick):
             raise Exception("Perhaps consider extracting more, or a natural number of frames.")
+        if intervals is not None:
+            if not opencv:
+                raise ValueError("`intervals` requires opencv=True.")
+            if intervals_unit not in ("seconds", "milliseconds", "frames"):
+                raise ValueError(f"Unknown intervals_unit: {intervals_unit!r}")
+            intervals = _load_intervals(intervals)
 
         if opencv:
             from deeplabcut.utils.auxfun_videos import VideoWriter
@@ -397,10 +466,21 @@ def extract_frames(
                 else:
                     coords = None
 
+                # Intervals, if given for this video, replace the config's start/stop.
+                ranges = _match_intervals(video, intervals) if intervals else None
+                if ranges is not None:
+                    step = cluster_step if algo == "kmeans" else 1
+                    index = _intervals_to_index(ranges, cap.fps, nframes, intervals_unit, step)
+                    vid_start, vid_stop = 0, 1
+                else:
+                    index, vid_start, vid_stop = None, start, stop
+
                 print(f"Extracting frames based on {algo} ...")
                 if algo == "uniform":
                     if opencv:
-                        frames2pick = frameselectiontools.UniformFramescv2(cap, numframes2pick, start, stop)
+                        frames2pick = frameselectiontools.UniformFramescv2(
+                            cap, numframes2pick, vid_start, vid_stop, Index=index
+                        )
                     else:
                         frames2pick = frameselectiontools.UniformFrames(clip, numframes2pick, start, stop)
                 elif algo == "kmeans":
@@ -408,8 +488,9 @@ def extract_frames(
                         frames2pick = frameselectiontools.KmeansbasedFrameselectioncv2(
                             cap,
                             numframes2pick,
-                            start,
-                            stop,
+                            vid_start,
+                            vid_stop,
+                            Index=index,
                             step=cluster_step,
                             resizewidth=cluster_resizewidth,
                             color=cluster_color,
