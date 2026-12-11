@@ -11,7 +11,6 @@
 
 
 import argparse
-import re
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -23,6 +22,7 @@ from skimage.util import img_as_ubyte
 
 from deeplabcut.core import inferenceutils
 from deeplabcut.core.deprecation import renamed_parameter
+from deeplabcut.core.frame_keys import frame_index
 from deeplabcut.utils import (
     auxfun_multianimal,
     auxiliaryfunctions,
@@ -134,13 +134,10 @@ def find_outliers_in_raw_detections(pickled_data, algo="uncertain", threshold=0.
     except KeyError:
         pass
 
-    def get_frame_ind(s):
-        return int(re.findall(r"\d+", s)[0])
-
     candidates = []
     data = dict()
     for frame_name, dict_ in pickled_data.items():
-        frame_ind = get_frame_ind(frame_name)
+        frame_ind = frame_index(frame_name)
         temp_coords = dict_["coordinates"][0]
         temp = dict_["confidence"]
         if kept_keypoints is not None:

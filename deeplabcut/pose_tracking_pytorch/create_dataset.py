@@ -31,7 +31,7 @@ def generate_train_triplets_from_pickle(path_to_track, n_triplets=1000):
 
 
 def save_train_triplets(feature_fname, triplets, out_name):
-    from deeplabcut.pose_estimation_pytorch.runners.shelving import frame_key, read_frame_key_width
+    from deeplabcut.core.frame_keys import frame_key, read_frame_key_width
 
     ret_vecs = []
 
