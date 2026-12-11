@@ -68,11 +68,11 @@ def format_multianimal_training_data(
     filenames = arrays.frames
     multi = arrays.per_individual()  # (frames, individuals, bodyparts, 2)
     unique = arrays.unique()  # (frames, unique bodyparts, 2)
-    n_animals, n_multibodyparts = multi.shape[1:3]
-    n_uniquebodyparts = unique.shape[1]
+    d = labels.descriptor
+    n_animals, n_multibodyparts, n_uniquebodyparts = d.n_individuals, d.n_bodyparts, d.n_unique_bodyparts
     n_bodyparts = n_multibodyparts + n_uniquebodyparts
-    n_individuals = n_animals + (1 if n_uniquebodyparts else 0)
-    array = np.full((len(filenames), n_individuals, n_bodyparts, 3), fill_value=np.nan, dtype=np.float32)
+    n_entries = n_animals + (1 if n_uniquebodyparts else 0)  # individuals, plus one for unique bodyparts
+    array = np.full((len(filenames), n_entries, n_bodyparts, 3), fill_value=np.nan, dtype=np.float32)
     array[..., 0] = np.arange(n_bodyparts)
     array[:, :n_animals, :n_multibodyparts, 1:] = multi
     if n_uniquebodyparts:  # Unique bodyparts form one more entry, after the individuals
