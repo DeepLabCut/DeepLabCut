@@ -7,9 +7,9 @@ from skimage import io
 
 from deeplabcut.generate_training_dataset.frame_extraction import _filter_config_videos, extract_frames
 from deeplabcut.generate_training_dataset.frame_intervals import (
-    _assign_intervals,
-    _intervals_to_index,
-    _load_intervals,
+    assign_intervals,
+    intervals_to_index,
+    load_intervals,
 )
 from deeplabcut.utils import auxfun_videos, auxiliaryfunctions, frameselectiontools
 
@@ -151,26 +151,26 @@ def test_extract_frames_match_reads_3d_config(valid_project, tmp_path):
 
 def test_intervals_to_index_converts_merges_and_clips():
     # 10 fps, 100 frames: (1.0, 1.5) -> 10..14, overlapping (1.2, 2.0) -> 12..19, (9.5, 20) clipped to 95..99
-    index = _intervals_to_index([(1.0, 1.5), (1.2, 2.0), (9.5, 20.0)], fps=10, nframes=100)
+    index = intervals_to_index([(1.0, 1.5), (1.2, 2.0), (9.5, 20.0)], fps=10, nframes=100)
     np.testing.assert_array_equal(index, np.r_[10:20, 95:100])
 
-    np.testing.assert_array_equal(_intervals_to_index([(0, 5)], fps=30, nframes=100, unit="frames"), np.arange(5))
+    np.testing.assert_array_equal(intervals_to_index([(0, 5)], fps=30, nframes=100, unit="frames"), np.arange(5))
     np.testing.assert_array_equal(
-        _intervals_to_index([(0, 500)], fps=10, nframes=100, unit="milliseconds"), np.arange(5)
+        intervals_to_index([(0, 500)], fps=10, nframes=100, unit="milliseconds"), np.arange(5)
     )
-    np.testing.assert_array_equal(_intervals_to_index([(0, 1)], fps=10, nframes=100, step=3), [0, 3, 6, 9])
+    np.testing.assert_array_equal(intervals_to_index([(0, 1)], fps=10, nframes=100, step=3), [0, 3, 6, 9])
 
 
 def test_intervals_to_index_start_inclusive_end_exclusive():
     # 30 fps: frames at 0.1 s (frame 3) and 0.2 s (frame 6); float noise must not add or drop a frame.
-    np.testing.assert_array_equal(_intervals_to_index([(0.1, 0.2)], fps=30, nframes=100), [3, 4, 5])
+    np.testing.assert_array_equal(intervals_to_index([(0.1, 0.2)], fps=30, nframes=100), [3, 4, 5])
     # A start between two frames rounds up to the next frame.
-    np.testing.assert_array_equal(_intervals_to_index([(0.05, 0.2)], fps=10, nframes=100), [1])
+    np.testing.assert_array_equal(intervals_to_index([(0.05, 0.2)], fps=10, nframes=100), [1])
 
 
 def test_intervals_to_index_warns_when_clipping():
     with pytest.warns(UserWarning, match="clipping"):
-        assert _intervals_to_index([(20.0, 30.0)], fps=10, nframes=100).size == 0
+        assert intervals_to_index([(20.0, 30.0)], fps=10, nframes=100).size == 0
 
 
 @pytest.mark.parametrize(
@@ -179,7 +179,33 @@ def test_intervals_to_index_warns_when_clipping():
 )
 def test_load_intervals_rejects_invalid(intervals):
     with pytest.raises(ValueError, match="Invalid intervals"):
-        _load_intervals(intervals)
+        load_intervals(intervals)
+
+
+@pytest.mark.parametrize(
+    "intervals, match",
+    [
+        ({"v.mp4": [(0.0, float("inf"))]}, "finite"),
+        ({}, "No intervals"),
+        ({"v.mp4": [1.0, 2.0]}, "pairs"),
+        ({"v.mp4": [(1.0, 2.0, 3.0)]}, "pairs"),
+    ],
+)
+def test_load_intervals_rejects_bad_input(intervals, match):
+    with pytest.raises(ValueError, match=match):
+        load_intervals(intervals)
+
+
+def test_load_intervals_rejects_missing_video_name(tmp_path):
+    csv = tmp_path / "trials.csv"
+    csv.write_text("video,start,end\nv.mp4,0,1\n,2,3\n")
+    with pytest.raises(ValueError, match="missing a video name|missing video name"):
+        load_intervals(csv)
+
+
+def test_intervals_to_index_rejects_unknown_unit():
+    with pytest.raises(ValueError, match="intervals_unit"):
+        intervals_to_index([(0, 1)], fps=10, nframes=100, unit="s")
 
 
 def test_load_intervals_from_csv_dataframe_and_dict(tmp_path):
@@ -189,19 +215,19 @@ def test_load_intervals_from_csv_dataframe_and_dict(tmp_path):
     csv.write_text("video,start,end\nvideo1.mp4,12.0,45.5\nvideo1.mp4,80.0,112.3\nvideo2,5.2,40.0\n")
     expected = {"video1.mp4": [(12.0, 45.5), (80.0, 112.3)], "video2": [(5.2, 40.0)]}
 
-    assert _load_intervals(csv) == expected
-    assert _load_intervals(pd.read_csv(csv)) == expected
-    assert _load_intervals({Path("video1.mp4"): [(12.0, 45.5), (80.0, 112.3)], "video2": [(5.2, 40.0)]}) == expected
+    assert load_intervals(csv) == expected
+    assert load_intervals(pd.read_csv(csv)) == expected
+    assert load_intervals({Path("video1.mp4"): [(12.0, 45.5), (80.0, 112.3)], "video2": [(5.2, 40.0)]}) == expected
 
     with pytest.raises(ValueError, match="missing columns"):
-        _load_intervals(pd.DataFrame({"video": ["v.mp4"], "start": [0.0]}))
+        load_intervals(pd.DataFrame({"video": ["v.mp4"], "start": [0.0]}))
 
 
 def test_assign_intervals_matches_path_then_name_then_stem():
     videos = ["/data/a/video1.mp4", "/data/b/video1.mp4", "/data/video2.avi"]
     intervals = {"/data/b/video1.mp4": [(0, 1)], "video2": [(2, 3)]}
 
-    assert _assign_intervals(videos, videos[1:], intervals) == {
+    assert assign_intervals(videos, videos[1:], intervals) == {
         "/data/b/video1.mp4": [(0, 1)],
         "/data/video2.avi": [(2, 3)],
     }
@@ -210,15 +236,15 @@ def test_assign_intervals_matches_path_then_name_then_stem():
 def test_assign_intervals_rejects_ambiguous_names():
     videos = ["/data/a/video1.mp4", "/data/b/video1.mp4"]
     with pytest.raises(ValueError, match="match several videos"):
-        _assign_intervals(videos, videos, {"video1.mp4": [(0, 1)]})
+        assign_intervals(videos, videos, {"video1.mp4": [(0, 1)]})
     with pytest.raises(ValueError, match="same video"):
-        _assign_intervals(videos[:1], videos[:1], {"video1.mp4": [(0, 1)], "/data/a/video1.mp4": [(2, 3)]})
+        assign_intervals(videos[:1], videos[:1], {"video1.mp4": [(0, 1)], "/data/a/video1.mp4": [(2, 3)]})
 
 
 def test_assign_intervals_warns_about_unmatched_and_unlisted():
     videos = ["/data/video1.mp4", "/data/video2.mp4"]
     with pytest.warns(UserWarning) as record:
-        assigned = _assign_intervals(videos, videos, {"video1.mp4": [(0, 1)], "typo.mp4": [(0, 1)]})
+        assigned = assign_intervals(videos, videos, {"video1.mp4": [(0, 1)], "typo.mp4": [(0, 1)]})
     assert assigned == {"/data/video1.mp4": [(0, 1)]}
     messages = " ".join(str(w.message) for w in record)
     assert "typo.mp4" in messages
@@ -301,3 +327,5 @@ def test_extract_frames_rejects_unsupported_interval_options(tmp_path, monkeypat
         extract_frames(tmp_path / "config.yaml", userfeedback=False, opencv=False, intervals=intervals)
     with pytest.raises(ValueError, match="intervals_unit"):
         extract_frames(tmp_path / "config.yaml", userfeedback=False, intervals=intervals, intervals_unit="s")
+    with pytest.raises(ValueError, match="mode='automatic'"):
+        extract_frames(tmp_path / "config.yaml", mode="manual", intervals=intervals)

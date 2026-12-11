@@ -9,14 +9,22 @@
 # Licensed under GNU Lesser General Public License v3.0
 #
 
+from __future__ import annotations
+
 from collections.abc import Collection, Iterable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from deeplabcut.generate_training_dataset.frame_intervals import (
-    _assign_intervals,
-    _intervals_to_index,
-    _load_intervals,
+    IntervalUnit,
+    assign_intervals,
+    check_interval_unit,
+    intervals_to_index,
+    load_intervals,
 )
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 
 def _filter_config_videos(
@@ -107,8 +115,8 @@ def extract_frames(
     config3d=None,
     extracted_cam=0,
     videos_list: list[str | Path] | None = None,
-    intervals: str | Path | dict | None = None,
-    intervals_unit: str = "seconds",
+    intervals: str | Path | pd.DataFrame | dict[str | Path, list[tuple[float, float]]] | None = None,
+    intervals_unit: IntervalUnit = "seconds",
 ):
     """Extract frames from videos in a DeepLabCut project.
 
@@ -339,6 +347,8 @@ def extract_frames(
 
     configured_videos = list(cfg.get("video_sets_original") or cfg["video_sets"])
     videos = _filter_config_videos(configured_videos, videos_list)
+    if intervals is not None and mode != "automatic":
+        raise ValueError(f"`intervals` only applies to mode='automatic', got mode={mode!r}.")
 
     if mode == "manual":
         from deeplabcut.gui.widgets import launch_napari
@@ -356,12 +366,12 @@ def extract_frames(
             raise Exception("Erroneous start or stop values. Please correct it in the config file.")
         if numframes2pick < 1 and not int(numframes2pick):
             raise Exception("Perhaps consider extracting more, or a natural number of frames.")
+        video_intervals = {}
         if intervals is not None:
             if not opencv:
                 raise ValueError("`intervals` requires opencv=True.")
-            if intervals_unit not in ("seconds", "milliseconds", "frames"):
-                raise ValueError(f"Unknown intervals_unit: {intervals_unit!r}")
-            intervals = _assign_intervals(configured_videos, videos, _load_intervals(intervals))
+            check_interval_unit(intervals_unit)
+            video_intervals = assign_intervals(configured_videos, videos, load_intervals(intervals))
 
         if opencv:
             from deeplabcut.utils.auxfun_videos import VideoWriter
@@ -435,10 +445,10 @@ def extract_frames(
                     coords = None
 
                 # Intervals, if given for this video, replace the config's start/stop.
-                ranges = intervals.get(video) if intervals else None
+                ranges = video_intervals.get(video)
                 if ranges is not None:
                     step = cluster_step if algo == "kmeans" else 1
-                    index = _intervals_to_index(ranges, cap.fps, nframes, intervals_unit, step, video)
+                    index = intervals_to_index(ranges, cap.fps, nframes, intervals_unit, step, video)
                     if index.size == 0:
                         print(f"No frames of {video} fall inside its intervals. Skipping...")
                         cap.close()

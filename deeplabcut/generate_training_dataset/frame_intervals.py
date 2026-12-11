@@ -11,29 +11,52 @@
 
 """Restrict frame extraction to time intervals per video."""
 
+from __future__ import annotations
+
 import warnings
 from collections.abc import Iterable
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal, get_args
 
 if TYPE_CHECKING:
     import numpy as np
+    import pandas as pd
+
+IntervalUnit = Literal["seconds", "milliseconds", "frames"]
+INTERVAL_UNITS: tuple[str, ...] = get_args(IntervalUnit)
 
 
-def _load_intervals(intervals) -> dict[str, list[tuple[float, float]]]:
+def check_interval_unit(unit: str) -> None:
+    """Raise a ValueError if ``unit`` is not one of ``INTERVAL_UNITS``."""
+    if unit not in INTERVAL_UNITS:
+        raise ValueError(f"Unknown intervals_unit {unit!r}, expected one of {INTERVAL_UNITS}.")
+
+
+def load_intervals(
+    intervals: str | Path | pd.DataFrame | dict[str | Path, list[tuple[float, float]]],
+) -> dict[str, list[tuple[float, float]]]:
     """Read and validate intervals from a CSV path, a DataFrame or a dict.
 
     The CSV and DataFrame need columns ``video``, ``start`` and ``end``; the
     dict maps videos to lists of ``(start, end)`` tuples.
 
     Raises:
-        ValueError: If columns are missing, a bound is not numeric, or an
-            interval has ``end <= start``.
+        ValueError: If there are no intervals, columns are missing, a video
+            name is missing, a bound is not a finite number, or an interval
+            has ``end <= start``.
     """
+    import numpy as np
     import pandas as pd
 
     if isinstance(intervals, dict):
-        rows = [(str(video), start, end) for video, ranges in intervals.items() for start, end in ranges]
+        rows = []
+        for video, ranges in intervals.items():
+            for interval in ranges:
+                try:
+                    start, end = interval
+                except (TypeError, ValueError):
+                    raise ValueError(f"Intervals for {video!r} must be (start, end) pairs, got {interval!r}.") from None
+                rows.append((str(video), start, end))
         df = pd.DataFrame(rows, columns=["video", "start", "end"])
     elif isinstance(intervals, pd.DataFrame):
         df = intervals
@@ -43,16 +66,22 @@ def _load_intervals(intervals) -> dict[str, list[tuple[float, float]]]:
     missing = {"video", "start", "end"} - set(df.columns)
     if missing:
         raise ValueError(f"Intervals are missing columns: {sorted(missing)}")
+    if df.empty:
+        raise ValueError("No intervals given.")
+    no_name = df["video"].isna() | (df["video"].astype(str).str.strip() == "")
+    if no_name.any():
+        raise ValueError(f"Intervals with a missing video name:\n{df[no_name]}")
+
     bounds = df[["start", "end"]].apply(pd.to_numeric, errors="coerce")
-    invalid = bounds.isna().any(axis=1) | (bounds["end"] <= bounds["start"])
+    invalid = ~np.isfinite(bounds).all(axis=1) | (bounds["end"] <= bounds["start"])
     if invalid.any():
-        raise ValueError(f"Invalid intervals (non-numeric bound, or end <= start):\n{df[invalid]}")
+        raise ValueError(f"Invalid intervals (bound not a finite number, or end <= start):\n{df[invalid]}")
 
     bounds["video"] = df["video"].astype(str)
     return {video: list(zip(g["start"], g["end"], strict=True)) for video, g in bounds.groupby("video", sort=False)}
 
 
-def _assign_intervals(
+def assign_intervals(
     configured_videos: Iterable[str | Path],
     selected_videos: Iterable[str | Path],
     intervals: dict[str, list[tuple[float, float]]],
@@ -98,14 +127,14 @@ def _assign_intervals(
     return assigned
 
 
-def _intervals_to_index(
+def intervals_to_index(
     ranges: Iterable[tuple[float, float]],
     fps: float,
     nframes: int,
-    unit: str = "seconds",
+    unit: IntervalUnit = "seconds",
     step: int = 1,
     video: str | Path = "",
-) -> "np.ndarray":
+) -> np.ndarray:
     """Convert intervals to sorted unique frame indices, clipped to the video.
 
     Frame ``i`` is at time ``i / fps``; it is included if ``start <= i / fps < end``.
@@ -113,6 +142,7 @@ def _intervals_to_index(
     """
     import numpy as np
 
+    check_interval_unit(unit)
     scale = {"seconds": fps, "milliseconds": fps / 1000, "frames": 1}[unit]
     index = []
     for start, end in ranges:
