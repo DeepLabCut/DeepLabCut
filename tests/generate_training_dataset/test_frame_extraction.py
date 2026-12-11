@@ -162,6 +162,13 @@ def test_intervals_to_index_converts_merges_and_clips():
     np.testing.assert_array_equal(_intervals_to_index([(0, 1)], fps=10, nframes=100, step=3), [0, 3, 6, 9])
 
 
+def test_intervals_to_index_start_inclusive_end_exclusive():
+    # 30 fps: frames at 0.1 s (frame 3) and 0.2 s (frame 6); float noise must not add or drop a frame.
+    np.testing.assert_array_equal(_intervals_to_index([(0.1, 0.2)], fps=30, nframes=100), [3, 4, 5])
+    # A start between two frames rounds up to the next frame.
+    np.testing.assert_array_equal(_intervals_to_index([(0.05, 0.2)], fps=10, nframes=100), [1])
+
+
 def test_intervals_to_index_warns_when_clipping():
     with pytest.warns(UserWarning, match="clipping"):
         assert _intervals_to_index([(20.0, 30.0)], fps=10, nframes=100).size == 0

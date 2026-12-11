@@ -134,6 +134,7 @@ def _intervals_to_index(
 ) -> "np.ndarray":
     """Convert intervals to sorted unique frame indices, clipped to the video.
 
+    Frame ``i`` is at time ``i / fps``; it is included if ``start <= i / fps < end``.
     Warns when an interval is clipped or lies entirely outside the video.
     """
     import numpy as np
@@ -141,7 +142,8 @@ def _intervals_to_index(
     scale = {"seconds": fps, "milliseconds": fps / 1000, "frames": 1}[unit]
     index = []
     for start, end in ranges:
-        first, last = int(np.floor(start * scale)), int(np.ceil(end * scale))
+        # Round first so float noise (e.g. 0.1 * 30 = 3.0000000000000004) does not shift a frame.
+        first, last = (int(np.ceil(round(t * scale, 6))) for t in (start, end))
         if first < 0 or last > nframes:
             warnings.warn(
                 f"Interval ({start}, {end}) {unit} extends outside {video} ({nframes} frames), clipping it.",
@@ -534,6 +536,11 @@ def extract_frames(
                         cap.close()
                         has_failed.append(True)
                         continue
+                    print(
+                        f"Selecting from {index.size} frames in {len(ranges)} interval(s): "
+                        + ", ".join(f"[{a}, {b})" for a, b in ranges)
+                        + f" {intervals_unit}"
+                    )
                     vid_start, vid_stop = 0, 1
                 else:
                     index, vid_start, vid_stop = None, start, stop
