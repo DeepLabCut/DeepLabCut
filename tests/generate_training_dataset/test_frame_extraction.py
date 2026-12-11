@@ -5,12 +5,11 @@ import numpy as np
 import pytest
 from skimage import io
 
-from deeplabcut.generate_training_dataset.frame_extraction import (
+from deeplabcut.generate_training_dataset.frame_extraction import _filter_config_videos, extract_frames
+from deeplabcut.generate_training_dataset.frame_intervals import (
     _assign_intervals,
-    _filter_config_videos,
     _intervals_to_index,
     _load_intervals,
-    extract_frames,
 )
 from deeplabcut.utils import auxfun_videos, auxiliaryfunctions, frameselectiontools
 
