@@ -291,10 +291,22 @@ def extract_frames(
             or a dict mapping videos to lists of ``(start, end)`` tuples.
             Videos are matched by full path, else by a unique file name or
             stem. Listed videos ignore the config's ``start``/``stop``;
-            unlisted videos use them as before, with a warning. Requires
-            ``opencv=True``. Defaults to ``None``.
+            unlisted videos use them as before, with a warning. Intervals
+            include ``start`` and exclude ``end``; overlapping intervals are
+            merged and intervals past the video are clipped, with a warning.
+            ``numframes2pick`` applies to each video as a whole, and
+            ``"uniform"`` picks frames at random from the pooled intervals.
+            With ``"kmeans"``, frames from several intervals are read one by
+            one rather than in sequence, which is slow for long intervals:
+            raise ``cluster_step`` to read fewer. Extracted frames keep their
+            index in the original video. Requires ``opencv=True``. Defaults
+            to ``None``.
         intervals_unit: Unit of ``intervals``: ``"seconds"``,
-            ``"milliseconds"`` or ``"frames"``. Defaults to ``"seconds"``.
+            ``"milliseconds"`` or ``"frames"``. Times are converted with the
+            video's nominal frame rate, which can drift for variable frame
+            rate videos or timestamps from another clock; prefer
+            ``"frames"`` when frame-level sync is available. Defaults to
+            ``"seconds"``.
 
     Returns:
         In ``"automatic"`` mode, a list of booleans with one entry for each
@@ -307,8 +319,10 @@ def extract_frames(
 
     Raises:
         ValueError: If ``videos_list`` is provided but none of its paths match
-            the video paths in the project configuration, or if a required
-            video cannot be found while matching cameras.
+            the video paths in the project configuration, if a required
+            video cannot be found while matching cameras, or if
+            ``intervals`` is invalid, ambiguous, or used with
+            ``opencv=False``.
         RuntimeError: If no videos are processed.
         Exception: If automatic extraction settings in ``config.yaml`` are
             invalid, or if ``"match"`` mode cannot load a valid 3D project
