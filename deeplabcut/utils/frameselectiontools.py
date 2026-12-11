@@ -62,7 +62,7 @@ def UniformFrames(clip, numframes2pick, start, stop, Index=None):
         startindex = int(np.floor(clip.fps * clip.duration * start))
         stopindex = int(np.ceil(clip.fps * clip.duration * stop))
         Index = np.array(Index, dtype=int)
-        Index = Index[(Index > startindex) * (Index < stopindex)]  # crop to range!
+        Index = Index[(Index >= startindex) & (Index < stopindex)]  # crop to range!
         if len(Index) >= numframes2pick:
             return list(np.random.permutation(Index)[:numframes2pick])
         else:
@@ -100,7 +100,7 @@ def UniformFramescv2(cap, numframes2pick, start, stop, Index=None):
         startindex = int(np.floor(nframes * start))
         stopindex = int(np.ceil(nframes * stop))
         Index = np.array(Index, dtype=int)
-        Index = Index[(Index > startindex) * (Index < stopindex)]  # crop to range!
+        Index = Index[(Index >= startindex) & (Index < stopindex)]  # crop to range!
         if len(Index) >= numframes2pick:
             return list(np.random.permutation(Index)[:numframes2pick])
         else:
@@ -146,7 +146,7 @@ def KmeansbasedFrameselection(
         Index = np.arange(startindex, stopindex, step)
     else:
         Index = np.array(Index)
-        Index = Index[(Index > startindex) * (Index < stopindex)]  # crop to range!
+        Index = Index[(Index >= startindex) & (Index < stopindex)]  # crop to range!
 
     nframes = len(Index)
     if batchsize > nframes:
@@ -248,7 +248,7 @@ def KmeansbasedFrameselectioncv2(
         Index = np.arange(startindex, stopindex, step)
     else:
         Index = np.array(Index)
-        Index = Index[(Index > startindex) * (Index < stopindex)]  # crop to range!
+        Index = Index[(Index >= startindex) & (Index < stopindex)]  # crop to range!
 
     nframes = len(Index)
     if batchsize > nframes:
