@@ -9,8 +9,13 @@
 # Licensed under GNU Lesser General Public License v3.0
 #
 
+import warnings
 from collections.abc import Collection, Iterable
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import numpy as np
 
 
 def _filter_config_videos(
@@ -41,33 +46,82 @@ def _filter_config_videos(
     return videos
 
 
-def _load_intervals(
-    intervals: str | Path | dict[str | Path, Iterable[tuple[float, float]]],
-) -> dict[str, list[tuple[float, float]]]:
-    """Read intervals from a CSV file (columns ``video,start,end``) or a dict."""
-    if isinstance(intervals, dict):
-        return {str(k): [tuple(r) for r in v] for k, v in intervals.items()}
+def _load_intervals(intervals) -> dict[str, list[tuple[float, float]]]:
+    """Read and validate intervals from a CSV path, a DataFrame or a dict.
 
+    The CSV and DataFrame need columns ``video``, ``start`` and ``end``; the
+    dict maps videos to lists of ``(start, end)`` tuples.
+
+    Raises:
+        ValueError: If columns are missing, a bound is not numeric, or an
+            interval has ``end <= start``.
+    """
     import pandas as pd
 
-    df = pd.read_csv(intervals)
+    if isinstance(intervals, dict):
+        rows = [(str(video), start, end) for video, ranges in intervals.items() for start, end in ranges]
+        df = pd.DataFrame(rows, columns=["video", "start", "end"])
+    elif isinstance(intervals, pd.DataFrame):
+        df = intervals
+    else:
+        df = pd.read_csv(intervals)
+
     missing = {"video", "start", "end"} - set(df.columns)
     if missing:
-        raise ValueError(f"Intervals CSV is missing columns: {sorted(missing)}")
-    return {str(video): list(zip(g["start"], g["end"])) for video, g in df.groupby("video")}
+        raise ValueError(f"Intervals are missing columns: {sorted(missing)}")
+    bounds = df[["start", "end"]].apply(pd.to_numeric, errors="coerce")
+    invalid = bounds.isna().any(axis=1) | (bounds["end"] <= bounds["start"])
+    if invalid.any():
+        raise ValueError(f"Invalid intervals (non-numeric bound, or end <= start):\n{df[invalid]}")
+
+    bounds["video"] = df["video"].astype(str)
+    return {video: list(zip(g["start"], g["end"], strict=True)) for video, g in bounds.groupby("video", sort=False)}
 
 
-def _match_intervals(
-    video: str | Path,
+def _assign_intervals(
+    configured_videos: Iterable[str | Path],
+    selected_videos: Iterable[str | Path],
     intervals: dict[str, list[tuple[float, float]]],
-) -> list[tuple[float, float]] | None:
-    """Return the intervals for a video, matched by full path, file name or stem."""
-    video = Path(video)
+) -> dict[str | Path, list[tuple[float, float]]]:
+    """Map configured video keys to their intervals.
+
+    A key matches a video by full path, otherwise by file name, otherwise (if
+    the key has no extension) by stem. Warns about keys that match no
+    configured video and about selected videos without intervals.
+
+    Raises:
+        ValueError: If a key matches several videos, or several keys match
+            the same video.
+    """
+    configured_videos = list(configured_videos)
+    assigned, unmatched = {}, []
     for key, ranges in intervals.items():
-        key = Path(key)
-        if key == video or key.name == video.name or (not key.suffix and key.name == video.stem):
-            return ranges
-    return None
+        path = Path(key)
+        matches = [v for v in configured_videos if Path(v) == path]
+        if not matches:
+            matches = [
+                v
+                for v in configured_videos
+                if Path(v).name == path.name or (not path.suffix and Path(v).stem == path.name)
+            ]
+        if len(matches) > 1:
+            raise ValueError(f"Intervals for {key!r} match several videos, use the full path: {matches}")
+        if not matches:
+            unmatched.append(key)
+        elif matches[0] in assigned:
+            raise ValueError(f"Several interval entries match the same video: {matches[0]}")
+        else:
+            assigned[matches[0]] = ranges
+
+    if unmatched:
+        warnings.warn(f"Intervals given for videos not in the project, ignored: {unmatched}", stacklevel=3)
+    unlisted = [str(v) for v in selected_videos if v not in assigned]
+    if unlisted:
+        warnings.warn(
+            f"No intervals given for these videos, using the config's start/stop instead: {unlisted}",
+            stacklevel=3,
+        )
+    return assigned
 
 
 def _intervals_to_index(
@@ -76,22 +130,25 @@ def _intervals_to_index(
     nframes: int,
     unit: str = "seconds",
     step: int = 1,
+    video: str | Path = "",
 ) -> "np.ndarray":
-    """Convert time intervals to sorted unique frame indices, clipped to the video."""
+    """Convert intervals to sorted unique frame indices, clipped to the video.
+
+    Warns when an interval is clipped or lies entirely outside the video.
+    """
     import numpy as np
 
     scale = {"seconds": fps, "milliseconds": fps / 1000, "frames": 1}[unit]
     index = []
     for start, end in ranges:
-        if end <= start:
-            raise ValueError(f"Interval end must be after start, got ({start}, {end}).")
-        first = max(0, int(np.floor(start * scale)))
-        last = min(nframes, int(np.ceil(end * scale)))
-        index.append(np.arange(first, last, step))
-    index = np.unique(np.concatenate(index)) if index else np.array([], dtype=int)
-    if index.size == 0:
-        raise ValueError("No frames fall inside the given intervals.")
-    return index
+        first, last = int(np.floor(start * scale)), int(np.ceil(end * scale))
+        if first < 0 or last > nframes:
+            warnings.warn(
+                f"Interval ({start}, {end}) {unit} extends outside {video} ({nframes} frames), clipping it.",
+                stacklevel=2,
+            )
+        index.append(np.arange(max(0, first), min(nframes, last), step))
+    return np.unique(np.concatenate(index)) if index else np.array([], dtype=int)
 
 
 def select_cropping_area(config: str | Path, videos=None):
@@ -228,11 +285,12 @@ def extract_frames(
             configured videos applicable to the selected mode are processed.
             Defaults to ``None``.
         intervals: Restrict ``"automatic"`` extraction to time intervals per
-            video. Either a CSV path with columns ``video,start,end`` or a
-            dict mapping videos to lists of ``(start, end)`` tuples. Videos
-            are matched by full path, file name or stem. Listed videos ignore
-            the config's ``start``/``stop``; unlisted videos use them as
-            before. Requires ``opencv=True``. Defaults to ``None``.
+            video. A CSV path or DataFrame with columns ``video,start,end``,
+            or a dict mapping videos to lists of ``(start, end)`` tuples.
+            Videos are matched by full path, else by a unique file name or
+            stem. Listed videos ignore the config's ``start``/``stop``;
+            unlisted videos use them as before, with a warning. Requires
+            ``opencv=True``. Defaults to ``None``.
         intervals_unit: Unit of ``intervals``: ``"seconds"``,
             ``"milliseconds"`` or ``"frames"``. Defaults to ``"seconds"``.
 
@@ -393,7 +451,7 @@ def extract_frames(
                 raise ValueError("`intervals` requires opencv=True.")
             if intervals_unit not in ("seconds", "milliseconds", "frames"):
                 raise ValueError(f"Unknown intervals_unit: {intervals_unit!r}")
-            intervals = _load_intervals(intervals)
+            intervals = _assign_intervals(configured_videos, videos, _load_intervals(intervals))
 
         if opencv:
             from deeplabcut.utils.auxfun_videos import VideoWriter
@@ -467,10 +525,15 @@ def extract_frames(
                     coords = None
 
                 # Intervals, if given for this video, replace the config's start/stop.
-                ranges = _match_intervals(video, intervals) if intervals else None
+                ranges = intervals.get(video) if intervals else None
                 if ranges is not None:
                     step = cluster_step if algo == "kmeans" else 1
-                    index = _intervals_to_index(ranges, cap.fps, nframes, intervals_unit, step)
+                    index = _intervals_to_index(ranges, cap.fps, nframes, intervals_unit, step, video)
+                    if index.size == 0:
+                        print(f"No frames of {video} fall inside its intervals. Skipping...")
+                        cap.close()
+                        has_failed.append(True)
+                        continue
                     vid_start, vid_stop = 0, 1
                 else:
                     index, vid_start, vid_stop = None, start, stop
