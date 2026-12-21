@@ -26,7 +26,8 @@ from deeplabcut.utils.auxfun_videos import collect_video_paths
 
 def columnwise_spline_interp(data, max_gap=0):
     """Perform cubic spline interpolation over the columns of *data*. All gaps of size
-    lower than or equal to *max_gap* are filled, and data slightly smoothed.
+    lower than or equal to *max_gap* are filled. Frames before the first and after the
+    last observation of a column stay NaN.
 
     Args:
         data (array_like): 2D matrix of data.
@@ -44,7 +45,7 @@ def columnwise_spline_interp(data, max_gap=0):
     for i in range(ncols):
         mask = valid[:, i]
         if np.sum(mask) > 3:  # Make sure there are enough points to fit the cubic spline
-            spl = CubicSpline(x[mask], temp[mask, i])
+            spl = CubicSpline(x[mask], temp[mask, i], extrapolate=False)
             y = spl(x)
             if max_gap > 0:
                 inds = np.flatnonzero(np.r_[True, np.diff(mask), True])
@@ -55,8 +56,6 @@ def columnwise_spline_interp(data, max_gap=0):
                     if is_nan and n > max_gap:
                         to_fill[ind : ind + n] = False
                 y[~to_fill] = np.nan
-            # Get rid of the interpolation beyond the spline knots
-            y[y == 0] = np.nan
             temp[:, i] = y
     return temp
 
