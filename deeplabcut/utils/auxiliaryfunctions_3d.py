@@ -267,14 +267,15 @@ def _reconstruct_tracks_as_tracklets(df):
 
 
 def _associate_paired_view_tracks(tracklets1, tracklets2, F):
-    """Computes the optimal matching between tracks in two cameras using the xFx'=0
-    epipolar constraint equation.
+    """Computes the optimal matching between tracks in two cameras using the
+    x2^T F x1 = 0 epipolar constraint equation.
 
     Parameters:
     -----------
     tracklets1/2: Tracklet() object (defined in stitch.py)
     F: numpy.ndarray
-        Fundamental matrix between cam1 and cam2
+        Fundamental matrix between cam1 and cam2, following the OpenCV convention
+        x2^T F x1 = 0, where x1 is a point in camera 1 and x2 its match in camera 2.
     """
     from scipy.optimize import linear_sum_assignment
 
@@ -294,7 +295,7 @@ def _associate_paired_view_tracks(tracklets1, tracklets2, F):
             try:
                 # cost for any point in time of t1 being the same
                 # any point in time of t2
-                cost = np.abs(np.nansum(np.matmul(_t1, F) * _t2, axis=2))
+                cost = np.abs(np.nansum(np.matmul(_t2, F) * _t1, axis=2))
 
                 # Get average cost of the entire track
                 cost = cost.mean()
@@ -308,6 +309,26 @@ def _associate_paired_view_tracks(tracklets1, tracklets2, F):
     voting = dict(zip(*match_inds, strict=False))
 
     return costs, voting
+
+
+def _rectified_fundamental_matrix(stereo_params):
+    """Returns the fundamental matrix for points rectified with the stereo parameters.
+
+    ``cv2.stereoCalibrate`` returns a fundamental matrix ``F`` for undistorted points in
+    the original image coordinates. Points passed through ``cv2.undistortPoints`` with
+    ``R=R{i}`` and ``P=P{i}`` are mapped by ``H{i} = P{i}[:, :3] @ R{i} @ inv(cameraMatrix{i})``,
+    so the epipolar constraint for rectified points uses ``inv(H2).T @ F @ inv(H1)``.
+
+    Args:
+        stereo_params: Stereo parameters of a camera pair, as saved by
+            ``calibrate_cameras`` (``cameraMatrix1/2``, ``R1/2``, ``P1/2`` and ``F``).
+
+    Returns:
+        The 3x3 fundamental matrix for rectified points, such that x2^T F x1 = 0.
+    """
+    h1 = stereo_params["P1"][:, :3] @ stereo_params["R1"] @ np.linalg.inv(stereo_params["cameraMatrix1"])
+    h2 = stereo_params["P2"][:, :3] @ stereo_params["R2"] @ np.linalg.inv(stereo_params["cameraMatrix2"])
+    return np.linalg.inv(h2).T @ stereo_params["F"] @ np.linalg.inv(h1)
 
 
 def cross_view_match_dataframes(df1, df2, F):
