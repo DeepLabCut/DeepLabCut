@@ -320,7 +320,9 @@ def triangulate(
 
             P1 = stereomatrix["P1"]
             P2 = stereomatrix["P2"]
-            F = stereomatrix["F"]
+            # The points were rectified by `undistort_points`, so the epipolar constraint
+            # must use the fundamental matrix of the rectified views, not the raw one.
+            F = auxiliaryfunctions_3d._rectified_fundamental_matrix(stereomatrix)
 
             print("Computing the triangulation...")
 
