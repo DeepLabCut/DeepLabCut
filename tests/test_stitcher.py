@@ -244,6 +244,29 @@ def test_tracklet_interpolate(real_tracklets):
     assert np.all(new_tracklet.data[missing_inds, :, 2] == 0.5)
 
 
+@pytest.mark.parametrize("n_coords", [3, 4])
+def test_tracklet_interpolate_four_bodyparts(n_coords):
+    # Synthetic tracklet with exactly 4 bodyparts, so that the number of
+    # bodyparts equals the number of coordinates with identity.
+    n_bodyparts = 4
+    data = np.zeros((2, n_bodyparts, n_coords))
+    data[0, :, 0] = 100 + np.arange(n_bodyparts)
+    data[1, :, 0] = 140 + np.arange(n_bodyparts)
+    data[0, :, 1] = 200
+    data[1, :, 1] = 240
+    data[..., 2] = 0.9
+    if n_coords == 4:
+        data[..., 3] = 2
+    tracklet = Tracklet(data, [0, 4]).interpolate(max_gap=3)
+    np.testing.assert_array_equal(tracklet.inds, np.arange(5))
+    steps = np.arange(1, 4)[:, np.newaxis]
+    np.testing.assert_allclose(tracklet.data[1:4, :, 0], 100 + np.arange(n_bodyparts) + 10 * steps)
+    np.testing.assert_allclose(tracklet.data[1:4, :, 1], np.broadcast_to(200 + 10 * steps, (3, n_bodyparts)))
+    np.testing.assert_array_equal(tracklet.data[1:4, :, 2], 0.5)
+    if n_coords == 4:
+        np.testing.assert_array_equal(tracklet.data[1:4, :, 3], 2)
+
+
 def test_stitcher_real(tmpdir_factory, real_tracklets):
     stitcher = TrackletStitcher.from_dict_of_dict(real_tracklets, n_tracks=3)
     assert len(stitcher) == 3
