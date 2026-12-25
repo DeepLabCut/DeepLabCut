@@ -99,8 +99,8 @@ class VideoReader:
                 f"-select_streams v:0 -show_entries stream=nb_read_frames "
                 f"-of default=nokey=1:noprint_wrappers=1"
             )
-            output = subprocess.check_output(command, shell=True, stderr=subprocess.STDOUT)
-            self._n_frames_robust = int(output)
+            output = subprocess.check_output(command, shell=True, stderr=subprocess.DEVNULL)
+            self._n_frames_robust = int(output.strip().splitlines()[-1])
         return self._n_frames_robust
 
     def calc_duration(self, robust=False):
