@@ -44,4 +44,4 @@ class BaseNeck(ABC, torch.nn.Module):
             None
         """
         if pretrained:
-            self.model.load_state_dict(torch.load(pretrained))
+            self.model.load_state_dict(torch.load(pretrained, weights_only=True))

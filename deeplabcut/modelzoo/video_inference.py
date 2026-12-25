@@ -46,7 +46,7 @@ def get_checkpoint_epoch(checkpoint_path):
         int: Current epoch number, or 0 if not found
     """
     # For reading metadata, it is recommended to load onto the CPU
-    checkpoint = torch.load(checkpoint_path, map_location="cpu")
+    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
     if "metadata" in checkpoint and "epoch" in checkpoint["metadata"]:
         return checkpoint["metadata"]["epoch"]
     else:
