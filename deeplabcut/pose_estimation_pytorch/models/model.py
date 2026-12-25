@@ -203,7 +203,9 @@ class PoseModel(nn.Module):
         if weight_init is not None:
             logging.info(f"Loading pretrained model weights: {weight_init}")
             logging.info(f"The pose model is loading from {weight_init.snapshot_path}")
-            snapshot = torch.load(weight_init.snapshot_path, map_location="cpu")
+            snapshot = torch.load(
+                weight_init.snapshot_path, map_location="cpu", weights_only=True
+            )
             state_dict = snapshot["model"]
 
             # load backbone state dict

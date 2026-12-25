@@ -45,7 +45,9 @@ def _build_detector(
 
     if weight_init is not None and weight_init.detector_snapshot_path is not None:
         logging.info(f"Loading detector checkpoint from {weight_init.detector_snapshot_path}")
-        snapshot = torch.load(weight_init.detector_snapshot_path, map_location="cpu")
+        snapshot = torch.load(
+            weight_init.detector_snapshot_path, map_location="cpu", weights_only=True
+        )
         detector.load_state_dict(snapshot["model"])
 
     return detector

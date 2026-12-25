@@ -58,7 +58,7 @@ class BaseBlock(ABC, nn.Module):
             pretrained: Path to pretrained model weights.
         """
         if pretrained:
-            self.load_state_dict(torch.load(pretrained))
+            self.load_state_dict(torch.load(pretrained, weights_only=True))
 
 
 @BLOCKS.register_module
