@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 
 from deeplabcut.core.deprecation import renamed_parameter
+from deeplabcut.modelzoo.utils import get_super_animal_project_cfg
 from deeplabcut.pose_estimation_pytorch.config import MethodType, PoseConfig
 from deeplabcut.pose_estimation_pytorch.data.base import Loader
 from deeplabcut.pose_estimation_pytorch.data.dataset import PoseDatasetParameters
@@ -76,17 +77,25 @@ class COCOLoader(Loader):
 
         self._validate_against_model_cfg()
 
+    def _get_model_bodyparts(self) -> list[str]:
+        """Returns the bodyparts predicted by the model (the SuperAnimal ones with memory replay)."""
+        weight_init = self.model_cfg["train_settings"].get("weight_init")
+        if weight_init and weight_init["memory_replay"]:
+            return list(get_super_animal_project_cfg(weight_init["dataset"])["bodyparts"])
+        return list(self.model_cfg.metadata.bodyparts)
+
     def _validate_against_model_cfg(self) -> None:
         """Checks that the COCO annotations are compatible with `model_cfg.metadata`.
         `model_cfg.metadata` is authoritative for `bodyparts` and `individuals`
-        (the pose model is built with these parameters, and the COCO JSON should match).
+        (the pose model is built with these parameters, and the COCO JSON should match),
+        except with memory replay, where the model predicts the SuperAnimal bodyparts.
 
         Raises:
             ValueError: If an image has more individuals than `model_cfg` supports, or
                 if the annotated bodyparts don't match `model_cfg.metadata.bodyparts`.
         """
         meta = self.model_cfg.metadata
-        bodyparts = list(meta.bodyparts)
+        bodyparts = self._get_model_bodyparts()
 
         for name, coco_json in (("train", self.train_json), ("test", self.test_json)):
             if coco_json is None:
@@ -125,7 +134,7 @@ class COCOLoader(Loader):
         """
         if self._dataset_parameters is None:
             meta = self.model_cfg.metadata
-            bodyparts = meta.bodyparts
+            bodyparts = self._get_model_bodyparts()
             individuals = meta.individuals
 
             crop_cfg = self.model_cfg.select("data.train.top_down_crop") or {}
