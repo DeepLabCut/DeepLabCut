@@ -27,6 +27,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from deeplabcut.utils.auxfun_videos import SUPPORTED_VIDEOS
+
 
 def Foldernames3Dproject(cfg_3d):
     """Definitions of subfolders in 3D projects."""
@@ -137,6 +139,8 @@ def get_camerawise_videos(path, cam_names, videotype):
     video_list = []
     cam = cam_names[0]  # camera1
     vid.append([str(name) for name in Path(path).glob("*" + cam + "*" + videotype)])  # all videos with cam
+    if not videotype:  # the pattern also matches the prediction files of the videos
+        vid[0] = [name for name in vid[0] if Path(name).suffix[1:].lower() in SUPPORTED_VIDEOS]
     # print("here is what I found",vid)
     for k in range(len(vid[0])):
         if cam in str(Path(vid[0][k]).stem):

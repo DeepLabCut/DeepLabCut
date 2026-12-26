@@ -11,9 +11,12 @@
 
 import os
 import pickle
+import time
+import urllib.error
 import urllib.request
 import zipfile
 from enum import Enum, unique
+from http.client import HTTPException
 from io import BytesIO
 from typing import NamedTuple
 
@@ -47,11 +50,27 @@ REQUIRED_TEST_FILES = [
 ]
 
 
+DOWNLOAD_RETRY_DELAYS = 5, 15, 30, 60  # seconds
+
+
+def _download(url: str) -> bytes:
+    """Download a file, retrying on network and server (5xx) errors."""
+    for delay in (*DOWNLOAD_RETRY_DELAYS, None):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as resp:
+                return resp.read()
+        except (OSError, HTTPException) as err:
+            client_error = isinstance(err, urllib.error.HTTPError) and err.code < 500
+            if delay is None or client_error:
+                raise
+            print(f"Download of {url} failed ({err}), retrying in {delay} s")
+            time.sleep(delay)
+
+
 def unzip_from_url(url: str, dest_folder: str) -> None:
     """Directly extract files without writing the archive to disk."""
     os.makedirs(dest_folder, exist_ok=True)
-    resp = urllib.request.urlopen(url)
-    with zipfile.ZipFile(BytesIO(resp.read())) as zf:
+    with zipfile.ZipFile(BytesIO(_download(url))) as zf:
         for member in tqdm(zf.infolist(), desc="Extracting"):
             try:
                 zf.extract(member, path=dest_folder)
