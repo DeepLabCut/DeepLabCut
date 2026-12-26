@@ -169,7 +169,7 @@ def keypoint_matching(
     cfg = af.read_config(str(config_path))
     dlc_proj_root = config_path.parent
 
-    if "individuals" in cfg:
+    if cfg["multianimalproject"]:
         temp_dataset = MaDLCDataFrame(str(dlc_proj_root), "temp_dataset")
         max_individuals = len(cfg["individuals"])
     else:

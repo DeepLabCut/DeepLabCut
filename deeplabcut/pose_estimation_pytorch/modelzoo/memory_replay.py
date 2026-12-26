@@ -287,7 +287,7 @@ def prepare_memory_replay(
     cfg = af.read_config(config)
     super_animal_cfg = af.read_plainconfig(get_super_animal_project_config_path(super_animal=superanimal_name))
 
-    if "individuals" in cfg:
+    if cfg["multianimalproject"]:
         temp_dataset = MaDLCPoseDataset(loader.project_path, "temp_dataset", shuffle=loader.shuffle)
     else:
         temp_dataset = SingleDLCPoseDataset(loader.project_path, "temp_dataset", shuffle=loader.shuffle)
