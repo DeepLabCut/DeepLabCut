@@ -19,6 +19,7 @@ import pytest
 from PIL import Image
 
 from deeplabcut.core.config import ProjectConfig
+from deeplabcut.modelzoo.utils import get_super_animal_project_cfg
 from deeplabcut.pose_estimation_pytorch.config.pose import PoseConfig
 from deeplabcut.pose_estimation_pytorch.data.cocoloader import COCOLoader
 
@@ -249,3 +250,33 @@ def test_get_project_parameters_warns_on_multiple_categories_in_test_json():
 
     assert num_individuals == 2
     assert list(bodyparts) == BODYPARTS
+
+
+def _enable_memory_replay(pose_config: PoseConfig) -> None:
+    pose_config.train_settings.weight_init = {
+        "dataset": "superanimal_topviewmouse",
+        "snapshot_path": "snapshot.pt",
+        "with_decoder": True,
+        "memory_replay": True,
+        "conversion_array": [0, 1],
+    }
+
+
+def test_loader_uses_superanimal_bodyparts_with_memory_replay(tmp_path: Path):
+    superanimal_bodyparts = get_super_animal_project_cfg("superanimal_topviewmouse")["bodyparts"]
+    project_root, pose_config = _write_project(
+        tmp_path, train_n=1, test_n=None, max_individuals=1, json_bodyparts=superanimal_bodyparts
+    )
+    _enable_memory_replay(pose_config)
+
+    loader = _make_loader(project_root, pose_config, has_test=False)
+
+    assert list(loader.get_dataset_parameters().bodyparts) == list(superanimal_bodyparts)
+
+
+def test_loader_raises_on_project_bodyparts_with_memory_replay(tmp_path: Path):
+    project_root, pose_config = _write_project(tmp_path, train_n=1, test_n=None, max_individuals=1)
+    _enable_memory_replay(pose_config)
+
+    with pytest.raises(ValueError, match="don't match"):
+        _make_loader(project_root, pose_config, has_test=False)
