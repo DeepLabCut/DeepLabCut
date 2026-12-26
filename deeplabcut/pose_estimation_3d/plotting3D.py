@@ -162,8 +162,8 @@ def create_labeled_video_3d(
             pickle_file = triangulate_file.replace(string_to_remove, "_meta.pickle")
             metadata_ = auxiliaryfunctions_3d.LoadMetadata3d(pickle_file)
 
-            base_filename_cam1 = str(Path(file[1]).stem).split(videotype)[0]  # required for searching the filtered file
-            base_filename_cam2 = str(Path(file[2]).stem).split(videotype)[0]  # required for searching the filtered file
+            base_filename_cam1 = Path(file[1]).stem  # required for searching the filtered file
+            base_filename_cam2 = Path(file[2]).stem  # required for searching the filtered file
             cam1_view_video = file[1]
             cam2_view_video = file[2]
             cam1_scorer = metadata_["scorer_name"][cam_names[0]]
