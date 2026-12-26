@@ -189,7 +189,9 @@ def calibrate_cameras(
             mean_error = 0
             for i in range(len(objpoints[cam])):
                 imgpoints_proj, _ = cv2.projectPoints(objpoints[cam][i], rvecs[i], tvecs[i], mtx, dist)
-                error = cv2.norm(imgpoints[cam][i], imgpoints_proj, cv2.NORM_L2) / len(imgpoints_proj)
+                # OpenCV 5 returns the corners with shape (n, 2) instead of (n, 1, 2)
+                corners = imgpoints[cam][i].reshape(imgpoints_proj.shape)
+                error = cv2.norm(corners, imgpoints_proj, cv2.NORM_L2) / len(imgpoints_proj)
                 mean_error += error
             print(f"Mean re-projection error for {cam} images: {mean_error / len(objpoints[cam]):.3f} pixels ")
 
