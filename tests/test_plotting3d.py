@@ -21,6 +21,7 @@ import pytest
 from deeplabcut.core.config import read_config_as_dict, write_config
 from deeplabcut.create_project.new_3d import create_new_project_3d
 from deeplabcut.pose_estimation_3d.plotting3D import create_labeled_video_3d
+from deeplabcut.utils.auxiliaryfunctions_3d import get_camerawise_videos
 
 matplotlib.use("Agg", force=True)  # no window is needed
 
@@ -60,6 +61,16 @@ def triangulated_project(tmp_path):
     with (videos / "rat_DLC_3D_meta.pickle").open("wb") as f:
         pickle.dump({"scorer_name": dict.fromkeys(CAMERAS, "DLC2d"), "stereo_matrix": {}}, f)
     return config, videos
+
+
+@pytest.mark.parametrize("videotype", ["", ".avi"])
+def test_get_camerawise_videos_ignores_prediction_files(triangulated_project, videotype):
+    """The ``.h5`` files next to the videos also contain the camera names."""
+    _, videos = triangulated_project
+
+    pairs = get_camerawise_videos(str(videos), CAMERAS, videotype)
+
+    assert pairs == [[str(videos / f"rat_{camera}.avi") for camera in CAMERAS]]
 
 
 @pytest.mark.skipif(not animation.writers.is_available("ffmpeg"), reason="ffmpeg is not installed")
