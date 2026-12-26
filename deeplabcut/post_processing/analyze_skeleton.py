@@ -20,7 +20,6 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from scipy.spatial import distance
 
 from deeplabcut.core.deprecation import renamed_parameter
 from deeplabcut.utils import auxfun_multianimal, auxiliaryfunctions
@@ -39,7 +38,8 @@ def calc_distance_between_points_two_vectors_2d(v1, v2):
         ValueError: If input arguments have invalid data format, shape, or length.
 
     Returns:
-        list: Pairwise Euclidean distances between corresponding points.
+        list: Pairwise Euclidean distances between corresponding points, NaN where a
+            coordinate is missing.
 
     Examples:
         Calculate pairwise Euclidean distances between corresponding points:
@@ -58,8 +58,7 @@ def calc_distance_between_points_two_vectors_2d(v1, v2):
         raise ValueError("Error: input arrays should have the same length")
 
     # Calculate distance
-    dist = [distance.euclidean(p1, p2) for p1, p2 in zip(v1, v2, strict=False)]
-    return dist
+    return np.linalg.norm(v1 - v2, axis=1).tolist()
 
 
 def angle_between_points_2d_anticlockwise(p1, p2):
