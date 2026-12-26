@@ -751,7 +751,8 @@ class CTDInferenceRunner(PoseInferenceRunner):
         """
         # reorder the previous poses so the indices match the track IDs
         if self._idx_to_id is not None:
-            predictions["bodyparts"] = predictions["bodyparts"][self._idx_to_id]
+            # pose k belongs to track `_idx_to_id[k]`, so the inverse permutation is needed
+            predictions["bodyparts"] = predictions["bodyparts"][np.argsort(self._idx_to_id)]
 
         # mask all keypoints below the CTD tracking threshold
         prev_pose = predictions["bodyparts"][..., :3].copy()
