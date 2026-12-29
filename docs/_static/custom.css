@@ -1,7 +1,7 @@
 /* custom.css */
 
 html[data-theme="light"] {
-  --sidebar-bg-color: #ac64e67f; /* #d2efff; */
+  --sidebar-bg-color: #d6b2f3; /* keep opaque: overlays page content on mobile */
   --sidebar-text-color: #000000;
   --sidebar-highlight-color: #73439a;
   --sidebar-hover-text-color: #39214d; /* #0044bd; */
